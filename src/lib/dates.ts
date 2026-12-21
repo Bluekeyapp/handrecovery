@@ -1,0 +1,55 @@
+// Local-date helpers. Dates are stored as "YYYY-MM-DD" in the user's local time.
+
+export function toISODate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export function todayISO(): string {
+  return toISODate(new Date());
+}
+
+export function parseISODate(s: string): Date {
+  const [y, m, d] = s.split("-").map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
+export function addDays(iso: string, n: number): string {
+  const d = parseISODate(iso);
+  d.setDate(d.getDate() + n);
+  return toISODate(d);
+}
+
+export function daysBetween(a: string, b: string): number {
+  const ms = parseISODate(b).getTime() - parseISODate(a).getTime();
+  return Math.round(ms / 86400000);
+}
+
+/** Monday of the week containing iso. */
+export function startOfWeek(iso: string): string {
+  const d = parseISODate(iso);
+  const dow = (d.getDay() + 6) % 7; // Monday = 0
+  d.setDate(d.getDate() - dow);
+  return toISODate(d);
+}
+
+export function inRange(iso: string, from: string, to: string): boolean {
+  return iso >= from && iso <= to;
+}
+
+export function formatDate(iso: string, lang: "en" | "fr", opts?: Intl.DateTimeFormatOptions): string {
+  if (!iso) return "—";
+  return parseISODate(iso).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", opts ?? { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function shortDate(iso: string, lang: "en" | "fr"): string {
+  return formatDate(iso, lang, { day: "numeric", month: "short" });
+}
+
+export function listDays(from: string, to: string): string[] {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
+  return out;
+}

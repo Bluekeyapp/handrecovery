@@ -1,0 +1,157 @@
+import type { Measurement, Routine, SessionLog, SymptomLog } from "./types";
+import { addDays, listDays, parseISODate } from "./dates";
+
+export const mean = (xs: (number | null | undefined)[]): number | null => {
+  const v = xs.filter((x): x is number => typeof x === "number" && !Number.isNaN(x));
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+};
+
+export const round1 = (x: number | null): number | null => (x == null ? null : Math.round(x * 10) / 10);
+
+export function plannedSessions(routine: Routine, from: string, to: string): number {
+  return listDays(from, to).filter((d) => routine.days.includes(parseISODate(d).getDay())).length * routine.sessionsPerDay;
+}
+
+export interface PeriodStats {
+  from: string;
+  to: string;
+  sessionsDone: number;
+  sessionsPlanned: number;
+  consistency: number | null; // 0..1
+  exercisesPerformed: number;
+  avgPainBefore: number | null;
+  avgPainAfter: number | null;
+  avgPainMorning: number | null;
+  avgPain: number | null;
+  swellingDays: number;
+  loggedDays: number;
+  avgSwelling: number | null;
+  avgFingerStiffness: number | null;
+  avgWristStiffness: number | null;
+}
+
+export function periodStats(from: string, to: string, sessions: SessionLog[], symptoms: SymptomLog[], routine: Routine): PeriodStats {
+  const s = sessions.filter((x) => x.date >= from && x.date <= to);
+  const y = symptoms.filter((x) => x.date >= from && x.date <= to);
+  const planned = plannedSessions(routine, from, to);
+  const done = s.length;
+  const allPain = y.flatMap((x) => [x.painBefore, x.painAfter, x.painMorning]);
+  return {
+    from,
+    to,
+    sessionsDone: done,
+    sessionsPlanned: planned,
+    consistency: planned > 0 ? Math.min(1, done / planned) : null,
+    exercisesPerformed: s.reduce((n, x) => n + x.items.filter((i) => !i.skipped && (i.repsDone > 0 || (i.minutesDone ?? 0) > 0)).length, 0),
+    avgPainBefore: round1(mean(y.map((x) => x.painBefore))),
+    avgPainAfter: round1(mean(y.map((x) => x.painAfter))),
+    avgPainMorning: round1(mean(y.map((x) => x.painMorning))),
+    avgPain: round1(mean(allPain)),
+    swellingDays: y.filter((x) => (x.swelling ?? 0) > 0).length,
+    loggedDays: y.length,
+    avgSwelling: round1(mean(y.map((x) => x.swelling))),
+    avgFingerStiffness: round1(mean(y.map((x) => x.fingerStiffness))),
+    avgWristStiffness: round1(mean(y.map((x) => x.wristStiffness))),
+  };
+}
+
+export function lastNDays(today: string, n: number): { from: string; to: string } {
+  return { from: addDays(today, -(n - 1)), to: today };
+}
+
+/** Average fingertip-to-palm distance (cm) across measured fingers. Lower = closer to a full fist. */
+export function avgTipToPalm(m: Measurement): number | null {
+  return round1(mean([m.tipToPalm.index, m.tipToPalm.middle, m.tipToPalm.ring, m.tipToPalm.little]));
+}
+
+export function thumbReachCount(m: Measurement): number {
+  return Object.values(m.thumbOpposition).filter(Boolean).length;
+}
+
+export interface MetricDef {
+  key: string;
+  get: (m: Measurement) => number | null;
+  unit: string;
+  /** true when a higher value means more movement */
+  higherIsBetter: boolean;
+  label: { en: string; fr: string };
+}
+
+export const METRICS: MetricDef[] = [
+  { key: "tipToPalm", get: avgTipToPalm, unit: "cm", higherIsBetter: false, label: { en: "Fingertip-to-palm (avg)", fr: "Distance pulpe-paume (moy.)" } },
+  { key: "wristFlexion", get: (m) => m.wristFlexion, unit: "°", higherIsBetter: true, label: { en: "Wrist flexion", fr: "Flexion du poignet" } },
+  { key: "wristExtension", get: (m) => m.wristExtension, unit: "°", higherIsBetter: true, label: { en: "Wrist extension", fr: "Extension du poignet" } },
+  { key: "radialDeviation", get: (m) => m.radialDeviation, unit: "°", higherIsBetter: true, label: { en: "Radial deviation", fr: "Inclinaison radiale" } },
+  { key: "ulnarDeviation", get: (m) => m.ulnarDeviation, unit: "°", higherIsBetter: true, label: { en: "Ulnar deviation", fr: "Inclinaison ulnaire" } },
+  { key: "pronation", get: (m) => m.pronation, unit: "°", higherIsBetter: true, label: { en: "Pronation", fr: "Pronation" } },
+  { key: "supination", get: (m) => m.supination, unit: "°", higherIsBetter: true, label: { en: "Supination", fr: "Supination" } },
+  { key: "thumbReach", get: (m) => thumbReachCount(m), unit: "/4", higherIsBetter: true, label: { en: "Fingertips reached by thumb", fr: "Doigts atteints par le pouce" } },
+];
+
+export interface MetricChange {
+  metric: MetricDef;
+  first: number | null;
+  latest: number | null;
+  delta: number | null;
+  /** "better" | "worse" | "same" in terms of movement — purely descriptive */
+  direction: "better" | "worse" | "same" | null;
+  firstDate: string;
+  latestDate: string;
+}
+
+export function compareMeasurements(list: Measurement[]): MetricChange[] {
+  const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
+  return METRICS.map((metric) => {
+    const withVal = sorted.filter((m) => metric.get(m) != null);
+    const f = withVal[0];
+    const z = withVal[withVal.length - 1];
+    const first = f ? metric.get(f) : null;
+    const latest = z ? metric.get(z) : null;
+    const delta = first != null && latest != null ? round1(latest - first) : null;
+    let direction: MetricChange["direction"] = null;
+    if (delta != null && withVal.length > 1) {
+      // small changes are within typical measurement error
+      const tol = metric.unit === "°" ? 3 : metric.unit === "cm" ? 0.3 : 0;
+      if (Math.abs(delta) <= tol) direction = "same";
+      else direction = (delta > 0) === metric.higherIsBetter ? "better" : "worse";
+    }
+    return { metric, first, latest, delta, direction, firstDate: f?.date ?? "", latestDate: z?.date ?? "" };
+  });
+}
+
+/** Per-exercise count of sessions where discomfort was flagged. */
+export function discomfortByExercise(sessions: SessionLog[]): { exerciseId: string; count: number; total: number }[] {
+  const map = new Map<string, { count: number; total: number }>();
+  for (const s of sessions) {
+    for (const i of s.items) {
+      if (i.skipped) continue;
+      const cur = map.get(i.exerciseId) ?? { count: 0, total: 0 };
+      cur.total++;
+      if (i.discomfort) cur.count++;
+      map.set(i.exerciseId, cur);
+    }
+  }
+  return [...map.entries()]
+    .map(([exerciseId, v]) => ({ exerciseId, ...v }))
+    .filter((x) => x.count > 0)
+    .sort((a, b) => b.count - a.count);
+}
+
+/** Next scheduled session from now, based on routine days and session times. */
+export function nextSession(routine: Routine, now: Date, doneToday: number[]): { date: Date; slot: number } | null {
+  if (!routine.days.length || !routine.sessionTimes.length) return null;
+  for (let offset = 0; offset < 8; offset++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+    if (!routine.days.includes(day.getDay())) continue;
+    const times = routine.sessionTimes.slice(0, routine.sessionsPerDay);
+    for (let slot = 0; slot < times.length; slot++) {
+      const [h, m] = times[slot].split(":").map(Number);
+      const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h || 0, m || 0);
+      if (offset === 0 && doneToday.includes(slot)) continue;
+      // allow a session whose time passed less than 2h ago and isn't done yet
+      if (at.getTime() < now.getTime() - 2 * 3600 * 1000) continue;
+      return { date: at, slot };
+    }
+  }
+  return null;
+}

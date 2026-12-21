@@ -1,0 +1,513 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { CheckCircle2, ChevronDown, Hand, OctagonAlert, Pause, Play, Plus, SkipForward, Square, X } from "lucide-react";
+import { usePrefs } from "@/lib/prefs";
+import { useAlerts, useKV, useSessions } from "@/lib/hooks";
+import { getExercise } from "@/lib/exercises";
+import { exerciseLock, reducedDose } from "@/lib/safety";
+import { hasFlare } from "@/lib/alerts";
+import { getDB, upsertSymptom } from "@/lib/db";
+import { todayISO } from "@/lib/dates";
+import type { SessionItemLog } from "@/lib/types";
+import { HandIllustration } from "@/components/HandIllustration";
+import { AlertsPanel } from "@/components/shared";
+import { Badge, btnClass, Button, Card, cn, Field, Notice, PainScale, Segmented, Switch, Textarea } from "@/components/ui";
+
+interface PlanItem {
+  exerciseId: string;
+  sets: number;
+  reps: number;
+  holdSec: number;
+  restSec: number;
+  minutes: number;
+  mode: "reps" | "timed";
+}
+
+type Phase = "ready" | "move" | "hold" | "return" | "manual" | "rest" | "timed" | "exdone";
+interface S {
+  plan: PlanItem[];
+  idx: number;
+  setNo: number;
+  rep: number;
+  phase: Phase;
+  remaining: number;
+  paused: boolean;
+  guided: boolean;
+  logs: SessionItemLog[];
+}
+type A =
+  | { type: "init"; plan: PlanItem[] }
+  | { type: "begin" }
+  | { type: "tick"; dt: number }
+  | { type: "rep" }
+  | { type: "pause"; v: boolean }
+  | { type: "guided"; v: boolean }
+  | { type: "skipRest" }
+  | { type: "skip" }
+  | { type: "discomfort"; v: boolean }
+  | { type: "toggleDiscomfort"; i: number }
+  | { type: "next" };
+
+const MOVE_MS = 3000;
+const RETURN_MS = 2000;
+
+function vibrate(ms = 25) {
+  try {
+    navigator.vibrate?.(ms);
+  } catch {
+    /* not supported */
+  }
+}
+
+function completeRep(s: S): S {
+  const it = s.plan[s.idx];
+  const logs = s.logs.map((l, i) => (i === s.idx ? { ...l, repsDone: l.repsDone + 1 } : l));
+  const rep = s.rep + 1;
+  if (rep >= it.reps) {
+    const logs2 = logs.map((l, i) => (i === s.idx ? { ...l, setsDone: l.setsDone + 1 } : l));
+    if (s.setNo < it.sets) {
+      vibrate(60);
+      return { ...s, logs: logs2, rep: 0, setNo: s.setNo + 1, phase: it.restSec > 0 ? "rest" : s.guided ? "move" : "manual", remaining: it.restSec > 0 ? it.restSec * 1000 : MOVE_MS };
+    }
+    vibrate(120);
+    return { ...s, logs: logs2, rep, phase: "exdone", remaining: 0 };
+  }
+  return { ...s, logs, rep, phase: s.guided ? "move" : "manual", remaining: MOVE_MS };
+}
+
+function reducer(s: S, a: A): S {
+  const it = s.plan[s.idx];
+  switch (a.type) {
+    case "init":
+      return { ...s, plan: a.plan, idx: 0, setNo: 1, rep: 0, phase: "ready", logs: a.plan.map((p) => ({ exerciseId: p.exerciseId, plannedSets: p.sets, plannedReps: p.reps, setsDone: 0, repsDone: 0, minutesDone: p.mode === "timed" ? 0 : undefined, skipped: false, discomfort: false })) };
+    case "begin":
+      if (it.mode === "timed") return { ...s, phase: "timed", remaining: it.minutes * 60000, paused: false };
+      return { ...s, phase: s.guided ? "move" : "manual", remaining: MOVE_MS, paused: false };
+    case "pause":
+      return { ...s, paused: a.v };
+    case "guided":
+      return { ...s, guided: a.v, phase: s.phase === "move" || s.phase === "hold" || s.phase === "return" || s.phase === "manual" ? (a.v ? "move" : "manual") : s.phase, remaining: MOVE_MS };
+    case "rep":
+      return completeRep(s);
+    case "skipRest":
+      return { ...s, phase: s.guided ? "move" : "manual", remaining: MOVE_MS };
+    case "tick": {
+      if (s.paused) return s;
+      if (!["move", "hold", "return", "rest", "timed"].includes(s.phase)) return s;
+      const remaining = s.remaining - a.dt;
+      if (s.phase === "timed") {
+        const total = it.minutes * 60000;
+        const logs = s.logs.map((l, i) => (i === s.idx ? { ...l, minutesDone: Math.round(((total - Math.max(0, remaining)) / 60000) * 10) / 10 } : l));
+        if (remaining <= 0) {
+          vibrate(120);
+          return { ...s, logs, phase: "exdone", remaining: 0 };
+        }
+        return { ...s, logs, remaining };
+      }
+      if (remaining > 0) return { ...s, remaining };
+      if (s.phase === "move") {
+        vibrate();
+        return it.holdSec > 0 ? { ...s, phase: "hold", remaining: it.holdSec * 1000 } : { ...s, phase: "return", remaining: RETURN_MS };
+      }
+      if (s.phase === "hold") {
+        vibrate();
+        return { ...s, phase: "return", remaining: RETURN_MS };
+      }
+      if (s.phase === "return") return completeRep(s);
+      if (s.phase === "rest") {
+        vibrate(60);
+        return { ...s, phase: s.guided ? "move" : "manual", remaining: MOVE_MS };
+      }
+      return s;
+    }
+    case "skip": {
+      const logs = s.logs.map((l, i) => (i === s.idx ? { ...l, skipped: l.repsDone === 0 && !(l.minutesDone && l.minutesDone > 0) } : l));
+      return { ...s, logs, phase: "exdone" };
+    }
+    case "discomfort":
+      return { ...s, logs: s.logs.map((l, i) => (i === s.idx ? { ...l, discomfort: a.v } : l)) };
+    case "toggleDiscomfort":
+      return { ...s, logs: s.logs.map((l, i) => (i === a.i ? { ...l, discomfort: !l.discomfort } : l)) };
+    case "next":
+      return { ...s, idx: s.idx + 1, setNo: 1, rep: 0, phase: "ready", remaining: 0 };
+  }
+}
+
+function fmt(ms: number) {
+  const s = Math.max(0, Math.ceil(ms / 1000));
+  return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s}`;
+}
+
+export default function SessionPage() {
+  const { t, tl } = usePrefs();
+  const [routine, , loaded] = useKV("routine");
+  const [clearance] = useKV("clearance");
+  const alerts = useAlerts();
+  const flare = hasFlare(alerts);
+  const urgent = alerts.some((a) => a.level === "urgent");
+  const sessions = useSessions() ?? [];
+  const today = todayISO();
+  const doneSlots = sessions.filter((s) => s.date === today).map((s) => s.slot);
+
+  const [stage, setStage] = useState<"pre" | "run" | "post" | "saved">("pre");
+  const [painBefore, setPainBefore] = useState<number | null>(null);
+  const [reduce, setReduce] = useState<boolean | null>(null);
+  const [slot, setSlot] = useState<number | null>(null);
+  const [painAfter, setPainAfter] = useState<number | null>(null);
+  const [notes, setNotes] = useState("");
+  const [stopReason, setStopReason] = useState("");
+  const [stoppedEarly, setStoppedEarly] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
+  const startedAt = useRef("");
+  const [s, dispatch] = useReducer(reducer, { plan: [], idx: 0, setNo: 1, rep: 0, phase: "ready", remaining: 0, paused: false, guided: true, logs: [] });
+
+  const reduceLoad = reduce ?? flare;
+  const effSlot = slot ?? (routine.sessionTimes.slice(0, routine.sessionsPerDay).findIndex((_, i) => !doneSlots.includes(i)) ?? -1);
+
+  const plan: PlanItem[] = useMemo(
+    () =>
+      routine.items
+        .filter((i) => i.enabled)
+        .filter((i) => {
+          const ex = getExercise(i.exerciseId);
+          return ex && !exerciseLock(ex, clearance).locked; // locked exercises are never part of a session
+        })
+        .map((i) => {
+          const ex = getExercise(i.exerciseId)!;
+          const d = reduceLoad ? reducedDose(i.reps, i.sets, i.holdSec) : { reps: i.reps, sets: i.sets, holdSec: i.holdSec };
+          const minutes = i.minutes ?? 2;
+          return { exerciseId: i.exerciseId, ...d, restSec: i.restSec, minutes: reduceLoad ? Math.max(1, Math.floor(minutes / 2)) : minutes, mode: ex.mode };
+        }),
+    [routine, clearance, reduceLoad],
+  );
+
+  // timer
+  useEffect(() => {
+    if (stage !== "run") return;
+    let last = performance.now();
+    const id = setInterval(() => {
+      const now = performance.now();
+      dispatch({ type: "tick", dt: now - last });
+      last = now;
+    }, 200);
+    return () => clearInterval(id);
+  }, [stage]);
+
+  // keep the screen awake during a session
+  useEffect(() => {
+    if (stage !== "run") return;
+    let lock: { release: () => Promise<void> } | null = null;
+    (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock
+      ?.request("screen")
+      .then((l) => (lock = l))
+      .catch(() => {});
+    return () => {
+      lock?.release().catch(() => {});
+    };
+  }, [stage]);
+
+  const start = () => {
+    startedAt.current = new Date().toISOString();
+    dispatch({ type: "init", plan });
+    setStage("run");
+  };
+  const next = () => {
+    if (s.idx + 1 >= s.plan.length) setStage("post");
+    else dispatch({ type: "next" });
+  };
+  const stop = () => {
+    setStoppedEarly(true);
+    setStage("post");
+  };
+  const saveSession = async () => {
+    const endedAt = new Date().toISOString();
+    await getDB().sessions.add({ date: today, startedAt: startedAt.current, endedAt, slot: effSlot, items: s.logs, painBefore, painAfter, reducedLoad: reduceLoad, stoppedEarly, stopReason, notes });
+    const existing = await getDB().symptoms.where("date").equals(today).first();
+    const patch: Record<string, unknown> = {};
+    if (painBefore != null && (existing?.painBefore == null || existing.sample)) patch.painBefore = painBefore;
+    if (painAfter != null) patch.painAfter = painAfter;
+    if (Object.keys(patch).length) await upsertSymptom(today, patch);
+    setStage("saved");
+  };
+
+  if (!loaded) return null;
+
+  // ---------------- PRE ----------------
+  if (stage === "pre") {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Rehabilitation session", "Séance de rééducation")}</h1>
+          <Link href="/" className={btnClass("ghost", "icon")} aria-label={t("Close", "Fermer")}>
+            <X size={22} />
+          </Link>
+        </div>
+        <AlertsPanel alerts={alerts} compact />
+        {urgent && (
+          <Notice tone="danger" icon={<OctagonAlert size={18} className="text-danger" />} title={t("Consider pausing exercises", "Envisagez de suspendre les exercices")}>
+            {t("You recorded a change that should be assessed by a clinician. It may be wiser not to exercise until you have spoken with them.", "Vous avez noté un changement qui doit être évalué par un clinicien. Il peut être plus prudent de ne pas faire d'exercices avant de lui avoir parlé.")}
+          </Notice>
+        )}
+        <Card>
+          <Field label={t("How is your pain right now? (0–10)", "Quelle est votre douleur maintenant ? (0–10)")}>
+            <PainScale value={painBefore} onChange={setPainBefore} label={t("Pain before", "Douleur avant")} />
+          </Field>
+          {painBefore != null && painBefore >= 7 && (
+            <Notice tone="warn" className="mt-3">
+              {t("Your pain is high. Consider a reduced session, very gentle range, or resting today. Do not exercise through significant pain.", "Votre douleur est élevée. Envisagez une séance allégée, une amplitude très douce, ou du repos aujourd'hui. Ne vous exercez pas malgré une douleur importante.")}
+            </Notice>
+          )}
+          <div className="mt-3 border-t border-border pt-2">
+            <Switch
+              checked={reduceLoad}
+              onChange={setReduce}
+              label={t("Reduced load for today", "Charge allégée aujourd'hui")}
+              description={t("Halves repetitions, one set, shorter holds. Recommended during a symptom flare.", "Répétitions divisées par deux, une série, tenues plus courtes. Recommandé en cas de poussée.")}
+            />
+          </div>
+          {routine.sessionsPerDay > 1 && (
+            <Field label={t("Which session is this?", "Quelle séance est-ce ?")} className="mt-2">
+              <Segmented
+                size="sm"
+                value={effSlot}
+                onChange={setSlot}
+                options={[...routine.sessionTimes.slice(0, routine.sessionsPerDay).map((tm, i) => ({ value: i, label: `${i + 1} · ${tm}${doneSlots.includes(i) ? " ✓" : ""}` })), { value: -1, label: t("Extra", "Supplémentaire") }]}
+              />
+            </Field>
+          )}
+        </Card>
+        <Card>
+          <div className="mb-2 text-sm font-semibold">
+            {t("Today's plan", "Programme du jour")} · {plan.length} {t("exercises", "exercices")}
+          </div>
+          {plan.length === 0 ? (
+            <p className="text-sm text-muted">{t("No available exercises in your routine.", "Aucun exercice disponible dans votre routine.")} <Link className="text-accent" href="/routine/">{t("Edit routine", "Modifier la routine")}</Link></p>
+          ) : (
+            <ol className="divide-y divide-border">
+              {plan.map((p, i) => (
+                <li key={p.exerciseId} className="flex items-center justify-between py-2 text-sm">
+                  <span>
+                    <span className="tabular mr-2 text-muted">{i + 1}.</span>
+                    {tl(getExercise(p.exerciseId)!.name)}
+                  </span>
+                  <span className="tabular text-muted">{p.mode === "timed" ? `${p.minutes} min` : `${p.sets}×${p.reps}`}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+        <Button size="lg" className="w-full" disabled={plan.length === 0} onClick={start}>
+          <Play size={20} /> {t("Begin", "Commencer")}
+        </Button>
+        <p className="text-center text-xs text-muted">{t("Move within a comfortable range. Stop if you feel sharp or rising pain.", "Bougez dans une amplitude confortable. Arrêtez en cas de douleur vive ou croissante.")}</p>
+      </div>
+    );
+  }
+
+  // ---------------- RUN ----------------
+  if (stage === "run") {
+    const it = s.plan[s.idx];
+    const ex = getExercise(it.exerciseId)!;
+    const log = s.logs[s.idx];
+    const cue: Record<Phase, string> = {
+      ready: t("Get into the starting position", "Mettez-vous en position de départ"),
+      move: t("Move slowly into position", "Allez lentement dans la position"),
+      hold: t("Hold — keep breathing", "Tenez — respirez"),
+      return: t("Return slowly", "Revenez lentement"),
+      manual: t("Tap after each repetition", "Touchez après chaque répétition"),
+      rest: t("Rest", "Repos"),
+      timed: t("Practise gently", "Pratiquez en douceur"),
+      exdone: t("Exercise complete", "Exercice terminé"),
+    };
+    const pct = ((s.idx + (s.phase === "exdone" ? 1 : 0)) / s.plan.length) * 100;
+    return (
+      <div className="flex min-h-[calc(100dvh-2rem)] flex-col">
+        <div className="mb-3 flex items-center gap-3">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
+            <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${pct}%` }} />
+          </div>
+          <span className="tabular text-sm text-muted">
+            {s.idx + 1}/{s.plan.length}
+          </span>
+          <Button size="sm" variant="ghost" className="text-danger" onClick={stop}>
+            <Square size={15} /> {t("Stop", "Arrêter")}
+          </Button>
+        </div>
+
+        <h1 className="text-xl font-semibold tracking-tight">{tl(ex.name)}</h1>
+        <p className="text-sm text-muted">{tl(ex.area)}</p>
+
+        <div className="my-3 rounded-3xl bg-surface-2 p-2">
+          <HandIllustration kind={ex.illustration} size="lg" playing={!s.paused && s.phase !== "rest"} />
+        </div>
+
+        <button type="button" onClick={() => setShowSteps((x) => !x)} className="flex items-center gap-1 text-sm font-medium text-accent">
+          <ChevronDown size={16} className={cn("transition-transform", showSteps && "rotate-180")} /> {showSteps ? t("Hide steps", "Masquer les étapes") : t("Show steps", "Voir les étapes")}
+        </button>
+        {showSteps && (
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
+            {ex.steps.map((st, i) => (
+              <li key={i}>{tl(st)}</li>
+            ))}
+          </ol>
+        )}
+
+        <div className="mt-auto pt-4">
+          {s.phase === "exdone" ? (
+            <Card className="text-center">
+              <CheckCircle2 size={36} className="mx-auto text-ok" />
+              <div className="mt-1 font-semibold">{cue.exdone}</div>
+              <div className="mx-auto mt-3 max-w-xs text-left">
+                <Switch checked={log.discomfort} onChange={(v) => dispatch({ type: "discomfort", v })} label={t("This exercise caused discomfort", "Cet exercice a causé une gêne")} />
+              </div>
+              <Button size="lg" className="mt-3 w-full" onClick={next}>
+                {s.idx + 1 >= s.plan.length ? t("Finish session", "Terminer la séance") : t("Next exercise", "Exercice suivant")}
+              </Button>
+            </Card>
+          ) : s.phase === "ready" ? (
+            <div className="space-y-3">
+              <p className="text-center text-sm">{tl(ex.start)}</p>
+              {it.mode === "reps" && (
+                <div className="flex justify-center">
+                  <Switch checked={s.guided} onChange={(v) => dispatch({ type: "guided", v })} label={t("Guided pace", "Rythme guidé")} description={t("Counts and times each repetition for you", "Compte et chronomètre chaque répétition")} />
+                </div>
+              )}
+              <Button size="lg" className="w-full" onClick={() => dispatch({ type: "begin" })}>
+                <Play size={20} /> {t("Start", "Démarrer")} · {it.mode === "timed" ? `${it.minutes} min` : `${it.sets}×${it.reps}`}
+              </Button>
+              <Button variant="ghost" className="w-full" onClick={() => dispatch({ type: "skip" })}>
+                <SkipForward size={16} /> {t("Skip this exercise", "Passer cet exercice")}
+              </Button>
+            </div>
+          ) : (
+            <Card>
+              <div className="text-center" aria-live="polite">
+                <div className={cn("text-sm font-semibold uppercase tracking-wide", s.phase === "rest" ? "text-info" : s.phase === "hold" ? "text-accent" : "text-muted")}>{s.paused ? t("Paused", "En pause") : cue[s.phase]}</div>
+                {it.mode === "timed" ? (
+                  <div className="tabular my-2 text-6xl font-semibold">{fmt(s.remaining)}</div>
+                ) : (
+                  <>
+                    <div className="tabular my-1 text-6xl font-semibold">
+                      {s.rep}
+                      <span className="text-3xl text-muted">/{it.reps}</span>
+                    </div>
+                    <div className="tabular text-sm text-muted">
+                      {t("Set", "Série")} {s.setNo}/{it.sets}
+                      {(s.phase === "hold" || s.phase === "rest") && <span className="ml-2 font-semibold text-text">· {fmt(s.remaining)} s</span>}
+                    </div>
+                  </>
+                )}
+              </div>
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                <Button variant="outline" size="lg" onClick={() => dispatch({ type: "pause", v: !s.paused })} aria-label={s.paused ? t("Resume", "Reprendre") : t("Pause", "Pause")}>
+                  {s.paused ? <Play size={20} /> : <Pause size={20} />}
+                  <span className="hidden sm:inline">{s.paused ? t("Resume", "Reprendre") : t("Pause", "Pause")}</span>
+                </Button>
+                {s.phase === "manual" ? (
+                  <Button size="lg" onClick={() => dispatch({ type: "rep" })} aria-label={t("Count a repetition", "Compter une répétition")}>
+                    <Plus size={22} /> <span className="hidden sm:inline">{t("Rep", "Rép.")}</span>
+                  </Button>
+                ) : s.phase === "rest" ? (
+                  <Button size="lg" variant="secondary" onClick={() => dispatch({ type: "skipRest" })}>
+                    {t("Skip rest", "Passer")}
+                  </Button>
+                ) : (
+                  <div />
+                )}
+                <Button variant="outline" size="lg" onClick={() => dispatch({ type: "skip" })} aria-label={t("End this exercise", "Terminer cet exercice")}>
+                  <SkipForward size={20} />
+                  <span className="hidden sm:inline">{t("Next", "Suivant")}</span>
+                </Button>
+              </div>
+            </Card>
+          )}
+          <p className="mt-3 text-center text-xs text-muted">{t("Sharp, shooting or rising pain? Press Stop.", "Douleur vive, lancinante ou croissante ? Appuyez sur Arrêter.")}</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ---------------- POST ----------------
+  if (stage === "post") {
+    const done = s.logs.filter((l) => !l.skipped && (l.repsDone > 0 || (l.minutesDone ?? 0) > 0));
+    const mins = Math.max(1, Math.round((Date.now() - new Date(startedAt.current).getTime()) / 60000));
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl font-semibold tracking-tight">{stoppedEarly ? t("Session stopped", "Séance arrêtée") : t("Session complete", "Séance terminée")}</h1>
+        <Card>
+          <div className="grid grid-cols-3 gap-3 text-center">
+            <div>
+              <div className="tabular text-2xl font-semibold">{done.length}</div>
+              <div className="text-xs text-muted">{t("exercises done", "exercices faits")}</div>
+            </div>
+            <div>
+              <div className="tabular text-2xl font-semibold">{s.logs.reduce((a, l) => a + l.repsDone, 0)}</div>
+              <div className="text-xs text-muted">{t("repetitions", "répétitions")}</div>
+            </div>
+            <div>
+              <div className="tabular text-2xl font-semibold">{mins}</div>
+              <div className="text-xs text-muted">min</div>
+            </div>
+          </div>
+          {reduceLoad && <Badge tone="info" className="mt-3">{t("Reduced load", "Charge allégée")}</Badge>}
+        </Card>
+        {stoppedEarly && (
+          <Card>
+            <Field label={t("Why did you stop?", "Pourquoi avez-vous arrêté ?")}>
+              <Segmented size="sm" value={stopReason} onChange={setStopReason} options={[{ value: "pain", label: t("Pain", "Douleur") }, { value: "swelling", label: t("Swelling", "Gonflement") }, { value: "fatigue", label: t("Fatigue", "Fatigue") }, { value: "other", label: t("Other", "Autre") }]} />
+            </Field>
+          </Card>
+        )}
+        <Card>
+          <Field label={t("Pain now, after exercise (0–10)", "Douleur maintenant, après l'exercice (0–10)")}>
+            <PainScale value={painAfter} onChange={setPainAfter} />
+          </Field>
+          {painAfter != null && painBefore != null && painAfter - painBefore >= 3 && (
+            <Notice tone="warn" className="mt-3">
+              {t("Pain increased noticeably. Rest, and consider a lighter dose next time. If it does not settle, contact your physiotherapist or doctor.", "La douleur a nettement augmenté. Reposez-vous et envisagez un dosage plus léger la prochaine fois. Si elle ne se calme pas, contactez votre kiné ou votre médecin.")}
+            </Notice>
+          )}
+          <div className="mt-4">
+            <div className="mb-1.5 text-sm font-medium">{t("Exercises that caused discomfort", "Exercices ayant causé une gêne")}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {s.logs.map((l, i) => (
+                <button key={l.exerciseId} type="button" aria-pressed={l.discomfort} onClick={() => dispatch({ type: "toggleDiscomfort", i })} className={cn("rounded-full border px-3 py-1.5 text-sm", l.discomfort ? "border-warn bg-warn-soft text-warn" : "border-border")}>
+                  {tl(getExercise(l.exerciseId)!.name)}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Field label={t("Notes (optional)", "Notes (facultatif)")} className="mt-4">
+            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("How did your hand feel?", "Comment s'est sentie votre main ?")} />
+          </Field>
+        </Card>
+        <Button size="lg" className="w-full" onClick={saveSession}>
+          {t("Save session", "Enregistrer la séance")}
+        </Button>
+      </div>
+    );
+  }
+
+  // ---------------- SAVED ----------------
+  return (
+    <div className="flex min-h-[70dvh] flex-col items-center justify-center text-center">
+      <Hand size={44} className="text-accent" />
+      <h1 className="mt-3 text-2xl font-semibold tracking-tight">{t("Saved", "Enregistré")}</h1>
+      <p className="mt-1 max-w-sm text-sm text-muted">
+        {stopReason === "pain" || stopReason === "swelling" || (painAfter ?? 0) >= 6
+          ? t("Rest your hand now. If pain or swelling does not settle, or you notice anything unusual, contact your physiotherapist or doctor. Consider a lighter dose next time.", "Reposez votre main. Si la douleur ou le gonflement ne se calme pas, ou si vous remarquez quelque chose d'inhabituel, contactez votre kinésithérapeute ou votre médecin. Envisagez une dose plus légère la prochaine fois.")
+          : t("Well done for looking after your hand. Remember to record how it feels tomorrow morning.", "Bravo d'avoir pris soin de votre main. Pensez à noter comment elle se sent demain matin.")}
+      </p>
+      <div className="mt-6 flex flex-wrap justify-center gap-2">
+        <Link href="/symptoms/" className={btnClass("outline")}>
+          {t("Log other symptoms", "Noter d'autres symptômes")}
+        </Link>
+        <Link href="/" className={btnClass()}>
+          {t("Back to dashboard", "Retour au tableau de bord")}
+        </Link>
+      </div>
+    </div>
+  );
+}
+

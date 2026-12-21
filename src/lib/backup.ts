@@ -1,0 +1,152 @@
+// JSON backup / restore and CSV export. Everything happens in the browser; files are
+// downloaded to the user's device and never uploaded anywhere.
+
+import { DATA_TABLES, getDB, type HandRecoveryDB, type KVRow } from "./db";
+import type { Measurement, SessionLog, StrengthLog, SymptomLog } from "./types";
+import { getExercise } from "./exercises";
+
+export const BACKUP_FORMAT = "handrecovery-backup";
+export const BACKUP_VERSION = 1;
+
+async function blobToDataURL(b: Blob): Promise<string> {
+  const buf = new Uint8Array(await b.arrayBuffer());
+  let bin = "";
+  for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+  return `data:${b.type || "application/octet-stream"};base64,${btoa(bin)}`;
+}
+
+function dataURLToBlob(url: string): Blob {
+  const [head, data] = url.split(",");
+  const mime = /data:([^;]+)/.exec(head)?.[1] ?? "application/octet-stream";
+  const bin = atob(data);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+}
+
+export interface BackupFile {
+  format: typeof BACKUP_FORMAT;
+  version: number;
+  exportedAt: string;
+  includesFiles: boolean;
+  kv: KVRow[];
+  tables: Record<string, unknown[]>;
+}
+
+export async function exportBackup(includeFiles: boolean, db: HandRecoveryDB = getDB()): Promise<BackupFile> {
+  const tables: Record<string, unknown[]> = {};
+  for (const name of DATA_TABLES) {
+    const rows = await db.table(name).toArray();
+    if (name === "documents" || name === "media") {
+      tables[name] = await Promise.all(
+        rows.map(async (r: Record<string, unknown>) => {
+          const blob = r.blob as Blob | null;
+          if (includeFiles && blob) return { ...r, blob: await blobToDataURL(blob) };
+          return { ...r, blob: null };
+        }),
+      );
+      if (name === "media" && !includeFiles) tables[name] = []; // media rows are useless without their files
+    } else {
+      tables[name] = rows;
+    }
+  }
+  return {
+    format: BACKUP_FORMAT,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    includesFiles: includeFiles,
+    kv: await db.kv.toArray(),
+    tables,
+  };
+}
+
+export function validateBackup(x: unknown): x is BackupFile {
+  if (!x || typeof x !== "object") return false;
+  const b = x as BackupFile;
+  return b.format === BACKUP_FORMAT && typeof b.version === "number" && Array.isArray(b.kv) && typeof b.tables === "object";
+}
+
+/** Replace all local data with the backup content. */
+export async function importBackup(file: BackupFile, db: HandRecoveryDB = getDB()): Promise<void> {
+  if (!validateBackup(file)) throw new Error("Not a HandRecovery backup file");
+  if (file.version > BACKUP_VERSION) throw new Error("Backup was made by a newer version of HandRecovery");
+  const tableObjs = [db.kv, ...DATA_TABLES.map((n) => db.table(n))];
+  await db.transaction("rw", tableObjs, async () => {
+    await db.kv.clear();
+    await db.kv.bulkPut(file.kv);
+    for (const name of DATA_TABLES) {
+      const t = db.table(name);
+      await t.clear();
+      const rows = (file.tables[name] ?? []) as Record<string, unknown>[];
+      const restored = rows
+        .map((r) => {
+          if ((name === "documents" || name === "media") && typeof r.blob === "string") return { ...r, blob: dataURLToBlob(r.blob) };
+          return r;
+        })
+        .filter((r) => !(name === "media" && !r.blob));
+      if (restored.length) await t.bulkPut(restored);
+    }
+  });
+}
+
+// ---------------------------------------------------------------------------
+// CSV
+// ---------------------------------------------------------------------------
+function csvCell(v: unknown): string {
+  if (v == null) return "";
+  const s = String(v);
+  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+export function toCSV(headers: string[], rows: unknown[][]): string {
+  return [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
+}
+
+export function symptomsCSV(list: SymptomLog[]): string {
+  return toCSV(
+    ["date", "pain_before", "pain_after", "pain_next_morning", "swelling_0_3", "finger_stiffness_0_3", "wrist_stiffness_0_3", "touch_sensitivity_0_3", "colour_change", "temperature_change", "numbness", "weakness", "tolerance", "comments", "sample"],
+    [...list]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((s) => [s.date, s.painBefore, s.painAfter, s.painMorning, s.swelling, s.fingerStiffness, s.wristStiffness, s.touchSensitivity, s.colourChange, s.temperatureChange, s.numbness, s.weakness, s.tolerance, s.comments, s.sample ? "yes" : "no"]),
+  );
+}
+
+export function measurementsCSV(list: Measurement[]): string {
+  return toCSV(
+    ["date", "hand", "fist", "tip_palm_index_cm", "tip_palm_middle_cm", "tip_palm_ring_cm", "tip_palm_little_cm", "thumb_to_index", "thumb_to_middle", "thumb_to_ring", "thumb_to_little", "individual_finger_movement_0_3", "finger_stiffness_0_3", "wrist_flexion_deg", "wrist_extension_deg", "radial_dev_deg", "ulnar_dev_deg", "pronation_deg", "supination_deg", "measured_by", "method", "notes", "sample"],
+    [...list]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map((m) => [m.date, m.hand, m.fist, m.tipToPalm.index, m.tipToPalm.middle, m.tipToPalm.ring, m.tipToPalm.little, m.thumbOpposition.index, m.thumbOpposition.middle, m.thumbOpposition.ring, m.thumbOpposition.little, m.individualFingerMovement, m.fingerStiffness, m.wristFlexion, m.wristExtension, m.radialDeviation, m.ulnarDeviation, m.pronation, m.supination, m.measuredBy, m.method, m.notes, m.sample ? "yes" : "no"]),
+  );
+}
+
+export function sessionsCSV(list: SessionLog[]): string {
+  const rows: unknown[][] = [];
+  for (const s of [...list].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
+    for (const i of s.items) {
+      rows.push([s.date, s.startedAt, s.endedAt, s.slot, i.exerciseId, getExercise(i.exerciseId)?.name.en ?? "", i.plannedSets, i.plannedReps, i.setsDone, i.repsDone, i.minutesDone ?? "", i.skipped, i.discomfort, s.reducedLoad, s.stoppedEarly, s.stopReason, s.painBefore, s.painAfter, s.notes, s.sample ? "yes" : "no"]);
+    }
+  }
+  return toCSV(["date", "started_at", "ended_at", "slot", "exercise_id", "exercise", "planned_sets", "planned_reps", "sets_done", "reps_done", "minutes_done", "skipped", "discomfort", "reduced_load", "stopped_early", "stop_reason", "pain_before", "pain_after", "notes", "sample"], rows);
+}
+
+export function strengthCSV(list: StrengthLog[]): string {
+  return toCSV(
+    ["date", "exercise_id", "exercise", "load_kg", "sets", "reps", "pain_after", "notes"],
+    [...list].sort((a, b) => a.date.localeCompare(b.date)).map((s) => [s.date, s.exerciseId, getExercise(s.exerciseId)?.name.en ?? "", s.loadKg, s.sets, s.reps, s.painAfter, s.notes]),
+  );
+}
+
+export function downloadText(filename: string, text: string, mime = "text/plain") {
+  downloadBlob(filename, new Blob([text], { type: `${mime};charset=utf-8` }));
+}
+
+export function downloadBlob(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}

@@ -1,0 +1,203 @@
+// Local-first storage (IndexedDB via Dexie). The repository functions below are the only
+// place that touches storage, so a sync/cloud adapter can be added later behind them.
+
+import Dexie, { type Table } from "dexie";
+import type {
+  Appointment,
+  Clearance,
+  Equipment,
+  LateralityResult,
+  MediaItem,
+  MedicalDocument,
+  Measurement,
+  PhaseState,
+  Profile,
+  Question,
+  Reminders,
+  Routine,
+  SessionLog,
+  StrengthLog,
+  SymptomLog,
+} from "./types";
+import { DEFAULT_CLEARANCE, DEFAULT_EQUIPMENT, DEFAULT_PHASE, DEFAULT_PROFILE, DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultProfile, defaultQuestions } from "./defaults";
+
+export interface KVRow {
+  key: string;
+  value: unknown;
+}
+
+export interface KVTypes {
+  profile: Profile;
+  clearance: Clearance;
+  routine: Routine;
+  phase: PhaseState;
+  reminders: Reminders;
+  meta: { initialisedAt: string; sampleLoaded: boolean; disclaimerAcceptedAt: string; schema: number };
+}
+
+export const KV_DEFAULTS: KVTypes = {
+  profile: DEFAULT_PROFILE,
+  clearance: DEFAULT_CLEARANCE,
+  routine: DEFAULT_ROUTINE,
+  phase: DEFAULT_PHASE,
+  reminders: DEFAULT_REMINDERS,
+  meta: { initialisedAt: "", sampleLoaded: false, disclaimerAcceptedAt: "", schema: 1 },
+};
+
+export class HandRecoveryDB extends Dexie {
+  kv!: Table<KVRow, string>;
+  symptoms!: Table<SymptomLog, number>;
+  measurements!: Table<Measurement, number>;
+  sessions!: Table<SessionLog, number>;
+  strength!: Table<StrengthLog, number>;
+  equipment!: Table<Equipment, number>;
+  documents!: Table<MedicalDocument, number>;
+  questions!: Table<Question, number>;
+  appointments!: Table<Appointment, number>;
+  media!: Table<MediaItem, number>;
+  laterality!: Table<LateralityResult, number>;
+
+  constructor(name = "handrecovery") {
+    super(name);
+    this.version(1).stores({
+      kv: "key",
+      symptoms: "++id, &date, sample",
+      measurements: "++id, date, sample",
+      sessions: "++id, date, sample",
+      strength: "++id, date, exerciseId, sample",
+      equipment: "++id, kind",
+      documents: "++id, category, date",
+      questions: "++id, order",
+      appointments: "++id, date",
+      media: "++id, date",
+      laterality: "++id, date",
+    });
+  }
+}
+
+export const DATA_TABLES = [
+  "symptoms",
+  "measurements",
+  "sessions",
+  "strength",
+  "equipment",
+  "documents",
+  "questions",
+  "appointments",
+  "media",
+  "laterality",
+] as const;
+export type DataTable = (typeof DATA_TABLES)[number];
+
+let _db: HandRecoveryDB | null = null;
+export function getDB(): HandRecoveryDB {
+  if (!_db) _db = new HandRecoveryDB();
+  return _db;
+}
+/** For tests: use a separate database instance. */
+export function setDB(db: HandRecoveryDB) {
+  _db = db;
+}
+
+export async function getKV<K extends keyof KVTypes>(key: K, db = getDB()): Promise<KVTypes[K]> {
+  const row = await db.kv.get(key);
+  if (!row) return structuredClone(KV_DEFAULTS[key]);
+  // merge so that new fields added to defaults appear in old records
+  const def = KV_DEFAULTS[key] as object;
+  return { ...structuredClone(def), ...(row.value as object) } as KVTypes[K];
+}
+
+export async function setKV<K extends keyof KVTypes>(key: K, value: KVTypes[K], db = getDB()): Promise<void> {
+  await db.kv.put({ key, value });
+}
+
+/** First-run initialisation: seeds the user's real (non-sample) profile defaults. Idempotent. */
+export async function ensureInitialised(lang: "en" | "fr", db = getDB()): Promise<void> {
+  const meta = await db.kv.get("meta");
+  if (meta) return;
+  await db.transaction("rw", [db.kv, db.equipment, db.questions], async () => {
+    const now = new Date().toISOString();
+    await db.kv.bulkPut([
+      { key: "profile", value: defaultProfile(lang) },
+      { key: "clearance", value: { ...DEFAULT_CLEARANCE, updatedAt: now } },
+      { key: "routine", value: { ...DEFAULT_ROUTINE, updatedAt: now } },
+      { key: "phase", value: { ...DEFAULT_PHASE, history: DEFAULT_PHASE.history.map((h) => ({ ...h, date: now.slice(0, 10) })) } },
+      { key: "reminders", value: DEFAULT_REMINDERS },
+      { key: "meta", value: { ...KV_DEFAULTS.meta, initialisedAt: now } },
+    ]);
+    if ((await db.equipment.count()) === 0) await db.equipment.bulkAdd(DEFAULT_EQUIPMENT);
+    if ((await db.questions.count()) === 0) await db.questions.bulkAdd(defaultQuestions(lang));
+  });
+}
+
+/** Upsert the symptom log for a date (one log per day), merging fields. */
+export async function upsertSymptom(date: string, patch: Partial<SymptomLog>, db = getDB()): Promise<number> {
+  const existing = await db.symptoms.where("date").equals(date).first();
+  const base: SymptomLog = existing ?? {
+    date,
+    painBefore: null,
+    painAfter: null,
+    painMorning: null,
+    swelling: null,
+    fingerStiffness: null,
+    wristStiffness: null,
+    touchSensitivity: null,
+    colourChange: false,
+    temperatureChange: false,
+    numbness: false,
+    weakness: false,
+    tolerance: null,
+    comments: "",
+  };
+  const next: SymptomLog = { ...base, ...patch, date, updatedAt: new Date().toISOString() };
+  // A real entry on a sample day turns the record into a real one.
+  if (existing?.sample && !patch.sample) delete next.sample;
+  if (existing?.id != null) {
+    await db.symptoms.put({ ...next, id: existing.id });
+    return existing.id;
+  }
+  return db.symptoms.add(next);
+}
+
+export async function clearSampleData(db = getDB()): Promise<void> {
+  await db.transaction("rw", [db.symptoms, db.measurements, db.sessions, db.strength, db.kv], async () => {
+    for (const t of [db.symptoms, db.measurements, db.sessions, db.strength] as Table<{ sample?: boolean }, number>[]) {
+      const all = await t.toArray();
+      const ids = all.filter((r) => r.sample).map((r) => (r as { id?: number }).id!) as number[];
+      await t.bulkDelete(ids);
+    }
+    const meta = await getKV("meta", db);
+    await setKV("meta", { ...meta, sampleLoaded: false }, db);
+  });
+}
+
+/** Permanently delete every record and preference. */
+export async function deleteAllData(db = getDB()): Promise<void> {
+  await db.delete();
+  _db = null;
+  try {
+    localStorage.removeItem("hr-prefs");
+    localStorage.removeItem("hr-reminders-fired");
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Re-seeds the untouched first-run defaults (profile wording, surgeon questions) in the
+ * language chosen during onboarding. Only call before the user has edited anything.
+ */
+export async function localiseDefaults(lang: "en" | "fr", db = getDB()): Promise<void> {
+  await db.transaction("rw", [db.kv, db.questions], async () => {
+    await db.kv.put({ key: "profile", value: defaultProfile(lang) });
+    const c = await getKV("clearance", db);
+    if (c.movementAuthorisedBy === "Surgeon" || c.movementAuthorisedBy === "Chirurgien") {
+      await db.kv.put({ key: "clearance", value: { ...c, movementAuthorisedBy: lang === "fr" ? "Chirurgien" : "Surgeon" } });
+    }
+    const qs = await db.questions.toArray();
+    if (qs.every((q) => !q.answered && !q.answer)) {
+      await db.questions.clear();
+      await db.questions.bulkAdd(defaultQuestions(lang));
+    }
+  });
+}
