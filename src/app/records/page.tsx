@@ -24,7 +24,7 @@ export default function RecordsPage() {
   }, []);
   return (
     <div>
-      <PageHeader title={t("Medical Records", "Dossier médical")} subtitle={t("Keep clearance, documents, questions and appointments in one place. Stored only on this device.", "Regroupez autorisations, documents, questions et rendez-vous. Stockés uniquement sur cet appareil.")} />
+      <PageHeader title={t("Medical", "Dossier")} accent={t("records", "médical")} subtitle={t("Keep clearance, documents, questions and appointments in one place. Stored only on this device.", "Regroupez autorisations, documents, questions et rendez-vous. Stockés uniquement sur cet appareil.")} />
       <Tabs
         value={tab}
         onChange={setTab}
@@ -76,7 +76,7 @@ function ClearanceEditor() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1.6fr]">
+    <div className="grid grid-cols-1 gap-5">
       <div className="space-y-4">
         <Card>
           <CardTitle icon={<ShieldCheck size={18} />}>{t("Currently recorded", "Actuellement enregistré")}</CardTitle>
@@ -143,7 +143,7 @@ function ClearanceEditor() {
             {EXERCISES.filter((e) => e.category === "strength").map((e) => {
               const on = c.permittedResistanceExercises.includes(e.id);
               return (
-                <label key={e.id} className={cn("flex cursor-pointer items-center gap-2 rounded-xl border p-2.5 text-sm", on ? "border-accent bg-accent-soft" : "border-border")}>
+                <label key={e.id} className={cn("flex cursor-pointer items-center gap-2 rounded-[var(--radius-sm)] border p-2.5 text-sm", on ? "border-accent bg-accent-soft" : "border-border")}>
                   <input type="checkbox" className="h-4 w-4" checked={on} onChange={() => set("permittedResistanceExercises", on ? c.permittedResistanceExercises.filter((x) => x !== e.id) : [...c.permittedResistanceExercises, e.id])} />
                   {tl(e.name)}
                 </label>

@@ -42,7 +42,7 @@ function readPrefs(): Prefs {
 function applyTheme(theme: Theme) {
   const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", dark);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b1416" : "#f6f8f9");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#141011" : "#FBF8F7");
 }
 
 export function PrefsProvider({ children }: { children: ReactNode }) {

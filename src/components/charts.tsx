@@ -20,7 +20,7 @@ const axisProps = { stroke: "var(--muted)", fontSize: 11, tickLine: false, axisL
 function ChartTooltip({ active, payload, label, unit, lang }: { active?: boolean; payload?: { name: string; value: number | null; color: string }[]; label?: string; unit?: string; lang: "en" | "fr" }) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="rounded-xl border border-border bg-surface px-3 py-2 text-xs shadow-lg">
+    <div className="rounded-[var(--radius-sm)] border border-border bg-surface px-3 py-2 text-xs shadow-lg">
       <div className="mb-1 font-medium text-text">{label && /^\d{4}-\d\d-\d\d$/.test(label) ? shortDate(label, lang) : label}</div>
       {payload.map((p) => (
         <div key={p.name} className="flex items-center gap-2 text-text">
@@ -39,7 +39,7 @@ function ChartTooltip({ active, payload, label, unit, lang }: { active?: boolean
 function TableView({ data, series, xKey, unit }: { data: Record<string, unknown>[]; series: Series[]; xKey: string; unit?: string }) {
   const { lang } = usePrefs();
   return (
-    <div className="max-h-64 overflow-auto rounded-xl border border-border">
+    <div className="max-h-64 overflow-auto rounded-[var(--radius-sm)] border border-border">
       <table className="tabular w-full text-left text-xs">
         <thead className="sticky top-0 bg-surface-2">
           <tr>
@@ -91,7 +91,7 @@ export function TrendChart({
   const { lang, t } = usePrefs();
   const [table, setTable] = useState(false);
   const hasData = data.some((d) => series.some((s) => d[s.key] != null));
-  if (!hasData) return <div className="flex h-32 items-center justify-center rounded-xl bg-surface-2 text-sm text-muted">{emptyText ?? t("No data yet", "Pas encore de données")}</div>;
+  if (!hasData) return <div className="flex h-32 items-center justify-center rounded-[var(--radius-sm)] bg-surface-2 text-sm text-muted">{emptyText ?? t("No data yet", "Pas encore de données")}</div>;
   return (
     <div>
       {table ? (
@@ -124,7 +124,7 @@ export function BarsChart({ data, series, xKey, unit, height = 200, yDomain, xFo
   const { lang, t } = usePrefs();
   const [table, setTable] = useState(false);
   const hasData = data.some((d) => series.some((s) => d[s.key] != null));
-  if (!hasData) return <div className="flex h-32 items-center justify-center rounded-xl bg-surface-2 text-sm text-muted">{t("No data yet", "Pas encore de données")}</div>;
+  if (!hasData) return <div className="flex h-32 items-center justify-center rounded-[var(--radius-sm)] bg-surface-2 text-sm text-muted">{t("No data yet", "Pas encore de données")}</div>;
   return (
     <div>
       {table ? (

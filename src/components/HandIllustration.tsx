@@ -232,7 +232,7 @@ const TABLE = { mcp: 85, pip: 0, dip: 0 };
 const SFIST = { mcp: 80, pip: 95, dip: 0 };
 
 const LBL = {
-  straight: l("Straight hand", "Main droite"),
+  straight: l("Straight hand", "Main tendue"),
   hook: l("Hook fist", "Poing en crochet"),
   full: l("Full fist (as far as comfortable)", "Poing complet (jusqu'où c'est confortable)"),
   table: l("Tabletop", "Table"),

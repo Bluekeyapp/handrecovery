@@ -19,8 +19,8 @@ export default function SettingsPage() {
   const toast = useToast();
   return (
     <div>
-      <PageHeader title={t("Settings", "Réglages")} />
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <PageHeader title={t("Your", "Vos")} accent={t("settings", "réglages")} />
+      <div className="grid grid-cols-1 gap-5">
         <div className="space-y-5">
           <Card>
             <CardTitle icon={<Languages size={18} />}>{t("Language & appearance", "Langue et apparence")}</CardTitle>
@@ -28,7 +28,7 @@ export default function SettingsPage() {
               <Segmented value={lang} onChange={setLang} options={[{ value: "en", label: "English" }, { value: "fr", label: "Français" }]} />
             </Field>
             <Field label={t("Theme", "Thème")} className="mt-3">
-              <Segmented value={theme} onChange={setTheme} options={[{ value: "light", label: t("Light", "Clair") }, { value: "dark", label: t("Dark", "Sombre") }, { value: "system", label: t("System", "Système") }]} />
+              <Segmented value={theme} onChange={setTheme} options={[{ value: "system", label: "Auto" }, { value: "light", label: t("Light", "Clair") }, { value: "dark", label: t("Dark", "Sombre") }]} />
             </Field>
           </Card>
           <RemindersCard />

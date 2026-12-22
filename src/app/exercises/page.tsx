@@ -28,7 +28,7 @@ export default function ExercisesPage() {
 
   return (
     <div>
-      <PageHeader title={t("My Exercises", "Mes exercices")} subtitle={t("Your personal exercise library. Tap an exercise for instructions, restrictions and to add it to your routine.", "Votre bibliothèque d'exercices. Touchez un exercice pour les consignes, restrictions et l'ajouter à votre routine.")} />
+      <PageHeader title={t("My", "Mes")} accent={t("exercises", "exercices")} subtitle={t("Your personal exercise library. Tap an exercise for instructions, restrictions and to add it to your routine.", "Votre bibliothèque d'exercices. Touchez un exercice pour les consignes, restrictions et l'ajouter à votre routine.")} />
       <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center">
         <div className="relative sm:w-72">
           <Search size={17} className="pointer-events-none absolute top-3.5 left-3 text-muted" />
@@ -43,7 +43,7 @@ export default function ExercisesPage() {
         if (!items.length) return null;
         return (
           <section key={c} className="mb-8">
-            <h2 className="mb-3 flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <h2 className="mb-3 flex items-center gap-2 text-[1.2rem] font-bold">
               {tl(CATEGORY_LABEL[c])}
               {c === "strength" && !resistanceCleared(clearance) && (
                 <Badge tone="warn">
@@ -63,28 +63,28 @@ export default function ExercisesPage() {
                       </Badge>
                     ))}
                   </div>
-                  <Link href="/strength/" className="mt-2 inline-block text-sm font-medium text-accent">
+                  <Link href="/strength/" className="mt-2 inline-block text-sm font-semibold text-accent-strong">
                     {t("Strength & equipment →", "Force et équipement →")}
                   </Link>
                 </Notice>
               </div>
             )}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2.5">
               {items.map((e) => {
                 const lock = exerciseLock(e, clearance);
                 const inRoutine = routine.items.some((i) => i.exerciseId === e.id && i.enabled);
                 return (
-                  <button key={e.id} type="button" onClick={() => setOpen(e)} className={cn("card group flex gap-3 p-3 text-left transition-shadow hover:shadow-md", lock.locked && "opacity-75")}>
-                    <div className="relative w-28 shrink-0 rounded-xl bg-surface-2">
+                  <button key={e.id} type="button" onClick={() => setOpen(e)} className={cn("card press group flex items-center gap-3.5 p-3 text-left", inRoutine && "border-[color-mix(in_srgb,var(--accent)_45%,var(--border))]", lock.locked && "opacity-75")}>
+                    <div className="relative w-24 shrink-0 rounded-[var(--radius-sm)] bg-surface-2">
                       <HandIllustration kind={e.illustration} size="sm" still />
                       {lock.locked && (
-                        <span className="absolute inset-0 flex items-center justify-center rounded-xl bg-surface/50">
+                        <span className="absolute inset-0 flex items-center justify-center rounded-[var(--radius-sm)] bg-surface/50">
                           <Lock size={22} className="text-warn" />
                         </span>
                       )}
                     </div>
                     <div className="min-w-0 flex-1 py-0.5">
-                      <div className="font-medium leading-snug">{tl(e.name)}</div>
+                      <div className="font-bold leading-snug">{tl(e.name)}</div>
                       <div className="mt-0.5 line-clamp-2 text-xs text-muted">{tl(e.area)}</div>
                       <div className="mt-2 flex flex-wrap gap-1">
                         {lock.locked ? <Badge tone="warn">{t("Needs clearance", "Autorisation requise")}</Badge> : inRoutine ? (

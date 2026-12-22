@@ -10,17 +10,19 @@ import { ensureInitialised, getDB, getKV, clearSampleData } from "@/lib/db";
 import { withBase } from "@/lib/basePath";
 import { useKV } from "@/lib/hooks";
 import { cn, Button, ToastProvider } from "./ui";
+import { LogoMark } from "./Logo";
 import { Onboarding } from "./Onboarding";
 import { computeDueReminders, filterUnfired, markFired, showNotification } from "@/lib/reminders";
 import { todayISO } from "@/lib/dates";
 
-type NavItem = { href: string; icon: typeof Hand; en: string; fr: string; sen?: string; sfr?: string; mobile?: boolean };
+type NavItem = { href: string; icon: typeof Hand; en: string; fr: string; sen?: string; sfr?: string; tab?: boolean };
+// Floating tab bar (Elo Fitness style) shows the four everyday sections; the rest live under "Plus".
 const NAV: NavItem[] = [
-  { href: "/", icon: LayoutDashboard, en: "Dashboard", fr: "Tableau de bord", sen: "Home", sfr: "Accueil", mobile: true },
-  { href: "/exercises/", icon: Hand, en: "My Exercises", fr: "Mes exercices", sen: "Exercises", sfr: "Exercices", mobile: true },
-  { href: "/routine/", icon: CalendarCheck, en: "Daily Routine", fr: "Routine du jour", sen: "Routine", sfr: "Routine", mobile: true },
-  { href: "/mobility/", icon: Ruler, en: "Mobility Tracking", fr: "Suivi de mobilité" },
-  { href: "/symptoms/", icon: Activity, en: "Pain & Symptoms", fr: "Douleur et symptômes", sen: "Symptoms", sfr: "Symptômes", mobile: true },
+  { href: "/", icon: LayoutDashboard, en: "Dashboard", fr: "Tableau de bord", sen: "Home", sfr: "Accueil", tab: true },
+  { href: "/exercises/", icon: Hand, en: "My Exercises", fr: "Mes exercices", sen: "Exercises", sfr: "Exercices", tab: true },
+  { href: "/symptoms/", icon: Activity, en: "Pain & Symptoms", fr: "Douleur et symptômes", sen: "Pain", sfr: "Douleur", tab: true },
+  { href: "/mobility/", icon: Ruler, en: "Mobility Tracking", fr: "Suivi de mobilité", sen: "Progress", sfr: "Progrès", tab: true },
+  { href: "/routine/", icon: CalendarCheck, en: "Daily Routine", fr: "Routine du jour" },
   { href: "/strength/", icon: Dumbbell, en: "Strength & Equipment", fr: "Force et équipement" },
   { href: "/reports/", icon: FileText, en: "Recovery Reports", fr: "Rapports" },
   { href: "/records/", icon: FolderHeart, en: "Medical Records", fr: "Dossier médical" },
@@ -32,20 +34,14 @@ function isActive(path: string, href: string) {
   return href === "/" ? p === "/" : p.startsWith(href);
 }
 
-function Logo() {
+function Brand() {
   return (
-    <div className="flex items-center gap-2.5">
-      <svg viewBox="0 0 512 512" className="h-8 w-8" aria-hidden>
-        <rect width="512" height="512" rx="120" fill="var(--accent)" />
-        <g fill="var(--accent-text)" stroke="var(--accent-text)" strokeLinecap="round">
-          <rect x="170" y="250" width="180" height="170" rx="35" stroke="none" />
-          <path d="M196 300V182" strokeWidth="40" />
-          <path d="M240 280V120M284 280V104M326 290V136M336 360l64-90" strokeWidth="42" />
-          <rect x="192" y="400" width="136" height="50" stroke="none" />
-        </g>
-      </svg>
-      <span className="text-[17px] font-semibold tracking-tight">HandRecovery</span>
-    </div>
+    <Link href="/" className="flex items-center gap-2.5 text-[1.3rem] font-bold tracking-[-0.03em]">
+      <LogoMark className="h-8 w-8" />
+      <span>
+        Hand<span className="text-accent">Recovery</span>
+      </span>
+    </Link>
   );
 }
 
@@ -77,7 +73,7 @@ function SampleBanner() {
   const [meta] = useKV("meta");
   if (!meta.sampleLoaded) return null;
   return (
-    <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warn/30 bg-warn-soft px-4 py-2.5 text-sm">
+    <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-dashed border-warn-border bg-surface px-4 py-3 text-sm shadow-[var(--shadow)]">
       <span>
         <strong className="text-warn">{t("Sample data is shown.", "Des données d'exemple sont affichées.")}</strong>{" "}
         {t("Records marked “Sample” are illustrative, not your real measurements.", "Les éléments marqués « Exemple » sont illustratifs, pas vos vraies mesures.")}
@@ -129,103 +125,85 @@ export function AppShell({ children }: { children: ReactNode }) {
     );
   }
 
+  const tabs = NAV.filter((n) => n.tab);
+  const more = NAV.filter((n) => !n.tab);
+  const moreActive = more.some((n) => isActive(path, n.href));
+
   return (
     <ToastProvider>
       <ReminderEngine />
       {!meta.disclaimerAcceptedAt && <Onboarding />}
       {focusMode ? (
-        <main className="mx-auto min-h-dvh max-w-2xl px-4 py-4">{children}</main>
+        <main className="mx-auto min-h-dvh max-w-[560px] px-[18px] pt-[calc(var(--safe-top)+12px)] pb-6">{children}</main>
       ) : (
-        <div className="min-h-dvh lg:flex">
-          {/* Desktop sidebar */}
-          <nav aria-label={t("Main navigation", "Navigation principale")} className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-border bg-surface px-3 py-5 lg:flex">
-            <div className="mb-6 px-2">
-              <Logo />
-            </div>
-            <ul className="space-y-0.5">
-              {NAV.map((n) => {
-                const active = isActive(path, n.href);
-                return (
-                  <li key={n.href}>
-                    <Link href={n.href} aria-current={active ? "page" : undefined} className={cn("flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors", active ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2 hover:text-text")}>
-                      <n.icon size={19} />
-                      {lang === "fr" ? n.fr : n.en}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-            <div className="mt-auto px-2 text-[11px] leading-snug text-muted">
-              {t("Your data stays on this device.", "Vos données restent sur cet appareil.")}
-              <br />
-              {t("Not a medical device.", "Ce n'est pas un dispositif médical.")}
-            </div>
-          </nav>
-
-          <div className="min-w-0 flex-1">
-            {/* Mobile top bar */}
-            <div className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-bg/85 px-4 backdrop-blur lg:hidden">
-              <Logo />
-              {!online && (
-                <span className="flex items-center gap-1 text-xs text-muted">
-                  <WifiOff size={14} /> {t("Offline", "Hors ligne")}
-                </span>
-              )}
-            </div>
-            <main className="mx-auto max-w-6xl px-4 pt-4 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
-              {!online && (
-                <div className="mb-3 hidden items-center gap-2 text-xs text-muted lg:flex">
-                  <WifiOff size={14} /> {t("Offline — everything still works and is saved on this device.", "Hors ligne — tout fonctionne et est enregistré sur cet appareil.")}
-                </div>
-              )}
-              <div className="mb-4 empty:hidden">
-                <SampleBanner />
+        <>
+          <main className="mx-auto max-w-[560px] px-[18px] pt-[calc(var(--safe-top)+20px)] pb-[calc(var(--tabbar-h)+var(--safe-bottom)+40px)]">
+            <header className="mb-4 flex items-center justify-between gap-3">
+              <Brand />
+              <div className="flex items-center gap-2">
+                {!online && (
+                  <span className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-[var(--shadow)]">
+                    <WifiOff size={14} /> {t("Offline", "Hors ligne")}
+                  </span>
+                )}
+                <PhaseBadge />
+                <Link href="/settings/" aria-label={t("Settings", "Réglages")} className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface shadow-[var(--shadow)]">
+                  <Settings size={17} />
+                </Link>
               </div>
-              <div className="animate-in" key={path}>
-                {children}
-              </div>
-            </main>
-          </div>
+            </header>
+            <div className="mb-4 empty:hidden">
+              <SampleBanner />
+            </div>
+            <div className="animate-in" key={path}>
+              {children}
+            </div>
+            <p className="mt-10 text-center text-xs text-muted">
+              {t("Your data stays on this device. Not a medical device.", "Vos données restent sur cet appareil. Ce n'est pas un dispositif médical.")}
+            </p>
+          </main>
 
-          {/* Mobile bottom nav */}
-          <nav aria-label={t("Main navigation", "Navigation principale")} className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 backdrop-blur lg:hidden">
-            <ul className="mx-auto grid max-w-lg grid-cols-5">
-              {NAV.filter((n) => n.mobile).map((n) => {
-                const active = isActive(path, n.href);
-                return (
-                  <li key={n.href}>
-                    <Link href={n.href} aria-current={active ? "page" : undefined} className={cn("flex h-16 flex-col items-center justify-center gap-1 text-[10.5px] font-medium", active ? "text-accent" : "text-muted")}>
-                      <n.icon size={22} />
-                      <span className="max-w-full truncate px-1">{lang === "fr" ? n.sfr : n.sen}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-              <li>
-                <button onClick={() => setMoreOpen(true)} className={cn("flex h-16 w-full flex-col items-center justify-center gap-1 text-[10.5px] font-medium", NAV.filter((n) => !n.mobile).some((n) => isActive(path, n.href)) ? "text-accent" : "text-muted")}>
-                  <Menu size={22} />
-                  {t("More", "Plus")}
-                </button>
-              </li>
-            </ul>
+          {/* Floating pill tab bar, as in Elo Fitness */}
+          <nav
+            aria-label={t("Main navigation", "Navigation principale")}
+            className="no-print fixed bottom-[calc(12px+var(--safe-bottom))] left-1/2 z-40 grid h-[var(--tabbar-h)] w-[min(524px,calc(100%-36px))] -translate-x-1/2 grid-cols-5 gap-1 rounded-full border border-border bg-[var(--bar-bg)] p-1.5 shadow-[var(--bar-shadow)] backdrop-blur-[16px]"
+          >
+            {tabs.map((n) => {
+              const active = isActive(path, n.href);
+              return (
+                <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className={cn("flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[0.7rem] font-semibold transition-colors", active ? "bg-text text-on-text" : "text-muted")}>
+                  <n.icon size={21} strokeWidth={2} />
+                  <span className="max-w-full truncate px-1">{lang === "fr" ? n.sfr : n.sen}</span>
+                </Link>
+              );
+            })}
+            <button onClick={() => setMoreOpen(true)} aria-expanded={moreOpen} className={cn("flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[0.7rem] font-semibold transition-colors", moreActive ? "bg-text text-on-text" : "text-muted")}>
+              <Menu size={21} />
+              {t("More", "Plus")}
+            </button>
           </nav>
 
           {moreOpen && (
-            <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true">
-              <div className="absolute inset-0 bg-black/40" onClick={() => setMoreOpen(false)} />
-              <div className="animate-in safe-bottom absolute inset-x-0 bottom-0 rounded-t-3xl bg-surface p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="font-semibold">{t("More", "Plus")}</span>
-                  <Button variant="ghost" size="icon" onClick={() => setMoreOpen(false)} aria-label={t("Close", "Fermer")}>
+            <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t("More", "Plus")}>
+              <div className="absolute inset-0 bg-[#140e0e]/50 backdrop-blur-[3px]" onClick={() => setMoreOpen(false)} />
+              <div className="animate-in absolute inset-x-0 bottom-0 mx-auto max-w-[560px] rounded-t-[28px] border border-border bg-bg p-[18px] pb-[calc(18px+var(--safe-bottom))] shadow-[var(--shadow-lg)]">
+                <div className="mb-3 flex items-center justify-between">
+                  <span className="text-[1.2rem] font-bold tracking-[-0.03em]">{t("More", "Plus")}</span>
+                  <Button variant="outline" size="icon" onClick={() => setMoreOpen(false)} aria-label={t("Close", "Fermer")}>
                     <X size={20} />
                   </Button>
                 </div>
-                <ul className="grid grid-cols-2 gap-2">
-                  {NAV.filter((n) => !n.mobile).map((n) => (
+                <ul className="grid gap-2.5">
+                  {more.map((n) => (
                     <li key={n.href}>
-                      <Link href={n.href} className={cn("flex h-16 items-center gap-3 rounded-2xl border border-border px-4 font-medium", isActive(path, n.href) ? "bg-accent-soft text-accent" : "bg-surface")}>
-                        <n.icon size={20} />
-                        <span className="text-sm leading-tight">{lang === "fr" ? n.fr : n.en}</span>
+                      <Link href={n.href} className={cn("press flex h-[60px] items-center gap-3 rounded-[var(--radius)] border px-4 font-bold shadow-[var(--shadow)]", isActive(path, n.href) ? "border-accent bg-accent-soft text-accent-strong" : "border-border bg-surface")}>
+                        <span className="grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-accent">
+                          <n.icon size={19} />
+                        </span>
+                        {lang === "fr" ? n.fr : n.en}
+                        <span className="ml-auto text-muted" aria-hidden>
+                          →
+                        </span>
                       </Link>
                     </li>
                   ))}
@@ -233,8 +211,15 @@ export function AppShell({ children }: { children: ReactNode }) {
               </div>
             </div>
           )}
-        </div>
+        </>
       )}
     </ToastProvider>
   );
+}
+
+/** Elo-style pill in the brand row: the current recovery phase (like "Semaine 1"). */
+function PhaseBadge() {
+  const { t } = usePrefs();
+  const [phase] = useKV("phase");
+  return <span className="flex h-9 items-center rounded-full border border-border bg-surface px-3.5 text-[0.85rem] font-semibold whitespace-nowrap shadow-[var(--shadow)]">{t("Phase", "Phase")} {phase.current}</span>;
 }

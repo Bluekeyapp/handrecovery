@@ -57,7 +57,7 @@ export default function MobilityPage() {
   return (
     <div>
       <PageHeader
-        title={t("Mobility Tracking", "Suivi de mobilité")}
+        title={t("Your", "Vos")} accent={t("progress", "progrès")}
         subtitle={t("Record finger and wrist measurements to compare objectively over time.", "Notez les mesures des doigts et du poignet pour comparer objectivement dans le temps.")}
         action={
           <Button onClick={() => setEditing(blank())}>
@@ -124,7 +124,7 @@ export default function MobilityPage() {
               </div>
               <p className="mt-2 text-xs text-muted">{t("Changes within ±3° or ±0.3 cm are shown as stable — they are within typical measurement error. For fingertip-to-palm, a smaller distance means the fingers close further.", "Les variations de ±3° ou ±0,3 cm sont affichées comme stables — elles sont dans la marge d'erreur habituelle. Pour la distance pulpe-paume, une distance plus petite signifie une fermeture plus complète.")}</p>
             </Card>
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-5">
               <Card>
                 <CardTitle>{t("Fingertip-to-palm distance (cm)", "Distance pulpe-paume (cm)")}</CardTitle>
                 <TrendChart data={series} unit="cm" yDomain={[0, "auto"]} series={[{ key: "tip", label: t("Average of 4 fingers", "Moyenne des 4 doigts") }]} />
@@ -236,7 +236,7 @@ function MeasurementForm({ m, onChange, fingerName }: { m: Measurement; onChange
           <Segmented size="sm" value={m.method} onChange={(v) => set("method", v)} options={[{ value: "estimate", label: t("Estimate", "Estimation") }, { value: "goniometer", label: t("Goniometer", "Goniomètre") }, { value: "photo", label: t("Photo", "Photo") }]} />
         </Field>
       </div>
-      {m.method === "photo" && <p className="rounded-xl bg-warn-soft p-2.5 text-xs">{t("Angles read from ordinary smartphone photos are approximate and not medically accurate.", "Les angles lus sur des photos de smartphone sont approximatifs et non précis médicalement.")}</p>}
+      {m.method === "photo" && <p className="rounded-[var(--radius-sm)] bg-warn-soft p-2.5 text-xs">{t("Angles read from ordinary smartphone photos are approximate and not medically accurate.", "Les angles lus sur des photos de smartphone sont approximatifs et non précis médicalement.")}</p>}
 
       <section>
         <h3 className="mb-2 font-semibold">{t("Fingers", "Doigts")}</h3>
@@ -255,7 +255,7 @@ function MeasurementForm({ m, onChange, fingerName }: { m: Measurement; onChange
         <div className="mt-3 text-sm font-medium">{t("Thumb can touch the fingertip of…", "Le pouce peut toucher le bout de…")}</div>
         <div className="mt-2 flex flex-wrap gap-2">
           {FINGERS.map((f) => (
-            <button key={f} type="button" aria-pressed={m.thumbOpposition[f]} onClick={() => set("thumbOpposition", { ...m.thumbOpposition, [f]: !m.thumbOpposition[f] })} className={cn("h-10 rounded-xl border px-4 text-sm font-medium", m.thumbOpposition[f] ? "border-accent bg-accent-soft text-accent" : "border-border")}>
+            <button key={f} type="button" aria-pressed={m.thumbOpposition[f]} onClick={() => set("thumbOpposition", { ...m.thumbOpposition, [f]: !m.thumbOpposition[f] })} className={cn("h-10 rounded-[var(--radius-sm)] border px-4 text-sm font-medium", m.thumbOpposition[f] ? "border-accent bg-accent-soft text-accent" : "border-border")}>
               {fingerName(f)}
             </button>
           ))}
@@ -358,14 +358,14 @@ function PhotoLog() {
           <Field label={t("Date", "Date")}>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
-          <label className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 font-medium text-accent-text">
+          <label className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-sm)] bg-accent px-4 font-medium text-accent-text">
             <Camera size={18} /> {t("Add photo/video", "Ajouter")}
             <input type="file" accept="image/*,video/*" capture="environment" multiple className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
           </label>
         </div>
       </Card>
       {items && items.length > 0 ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {items.map((m) => (
             <MediaThumb key={m.id} item={m} onDelete={async () => { if (confirm(t("Delete this file permanently?", "Supprimer définitivement ce fichier ?"))) await getDB().media.delete(m.id!); }} />
           ))}

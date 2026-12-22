@@ -50,16 +50,16 @@ export default function StrengthPage() {
 
   return (
     <div>
-      <PageHeader title={t("Strength & Equipment", "Force et équipement")} subtitle={t("Manage your equipment and resistance clearance. Strength work stays locked until your surgeon explicitly approves it.", "Gérez votre équipement et l'autorisation de renforcement. Le renforcement reste verrouillé jusqu'à l'accord explicite de votre chirurgien.")} />
+      <PageHeader title={t("Strength &", "Force et")} accent={t("equipment", "équipement")} subtitle={t("Manage your equipment and resistance clearance. Strength work stays locked until your surgeon explicitly approves it.", "Gérez votre équipement et l'autorisation de renforcement. Le renforcement reste verrouillé jusqu'à l'accord explicite de votre chirurgien.")} />
       {!cleared ? <Disclaimer kind="strength" className="mb-5" /> : <Notice tone="info" className="mb-5">{t("Resistance clearance is recorded. Use only the exercises and loads your clinician approved, and progress conservatively.", "L'autorisation de renforcement est enregistrée. Utilisez uniquement les exercices et charges approuvés par votre clinicien, et progressez prudemment.")}</Notice>}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1.5fr]">
+      <div className="grid grid-cols-1 gap-5">
         <Card className="h-fit">
           <CardTitle icon={<ShieldAlert size={18} />} action={<Link href="/records/?tab=clearance" className="text-sm font-medium text-accent">{t("Record clearance", "Enregistrer")}</Link>}>
             {t("Medical clearance status", "État des autorisations médicales")}
           </CardTitle>
           <ClearanceStatus c={clearance} />
-          <div className="mt-3 rounded-xl bg-surface-2 p-3 text-sm">
+          <div className="mt-3 rounded-[var(--radius-sm)] bg-surface-2 p-3 text-sm">
             <div className="text-xs text-muted">{t("Maximum approved load", "Charge maximale autorisée")}</div>
             <div className="font-medium">{clearance.maxLoadKg != null ? `${clearance.maxLoadKg} kg` : t("None approved", "Aucune autorisée")}</div>
             <div className="mt-2 text-xs text-muted">{t("Permitted resistance exercises", "Exercices contre résistance autorisés")}</div>
@@ -163,7 +163,7 @@ export default function StrengthPage() {
             {byExercise.map(({ id, rows }) => (
               <div key={id}>
                 <div className="mb-1 font-medium">{tl(getExercise(id)?.name)}</div>
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 gap-4">
                   <div>
                     <div className="text-xs text-muted">{t("Load (kg)", "Charge (kg)")}</div>
                     <TrendChart data={rows} unit="kg" series={[{ key: "load", label: t("Load", "Charge") }]} height={160} yDomain={[0, "auto"]} />

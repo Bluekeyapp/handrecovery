@@ -57,7 +57,7 @@ export default function RoutinePage() {
   return (
     <div>
       <PageHeader
-        title={t("Daily Routine", "Routine du jour")}
+        title={t("Daily", "Routine du")} accent={t("routine", "jour")}
         subtitle={t("Configure your schedule and doses. Start with gentle, unweighted active mobility; a clinician-approved plan always takes priority.", "Configurez votre planning et vos dosages. Commencez par une mobilité active douce, sans charge ; un plan validé par un clinicien est toujours prioritaire.")}
         action={
           <Link href="/session/" className={btnClass("primary", "lg")}>
@@ -72,13 +72,13 @@ export default function RoutinePage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_1.6fr]">
+      <div className="grid grid-cols-1 gap-5">
         <Card className="h-fit">
           <CardTitle icon={<CalendarDays size={18} />}>{t("Schedule", "Planning")}</CardTitle>
           <Field label={t("Sessions per day", "Séances par jour")}>
             <div className="flex gap-1.5">
               {[1, 2, 3, 4].map((n) => (
-                <button key={n} type="button" onClick={() => setSessions(n)} aria-pressed={routine.sessionsPerDay === n} className={cn("tabular h-11 flex-1 rounded-xl border font-semibold", routine.sessionsPerDay === n ? "border-accent bg-accent text-accent-text" : "border-border")}>
+                <button key={n} type="button" onClick={() => setSessions(n)} aria-pressed={routine.sessionsPerDay === n} className={cn("tabular h-11 flex-1 rounded-[var(--radius-sm)] border font-semibold", routine.sessionsPerDay === n ? "border-accent bg-accent text-accent-text" : "border-border")}>
                   {n}
                 </button>
               ))}
@@ -96,14 +96,14 @@ export default function RoutinePage() {
               {[1, 2, 3, 4, 5, 6, 0].map((d) => {
                 const on = routine.days.includes(d);
                 return (
-                  <button key={d} type="button" aria-pressed={on} onClick={() => save({ days: on ? routine.days.filter((x) => x !== d) : [...routine.days, d].sort() })} className={cn("h-11 rounded-xl border text-xs font-semibold", on ? "border-accent bg-accent-soft text-accent" : "border-border text-muted")}>
+                  <button key={d} type="button" aria-pressed={on} onClick={() => save({ days: on ? routine.days.filter((x) => x !== d) : [...routine.days, d].sort() })} className={cn("h-11 rounded-[var(--radius-sm)] border text-xs font-semibold", on ? "border-accent bg-accent-soft text-accent" : "border-border text-muted")}>
                     {(lang === "fr" ? DAYS_FR : DAYS_EN)[d]}
                   </button>
                 );
               })}
             </div>
           </Field>
-          <div className="mt-4 rounded-xl bg-surface-2 p-3 text-xs text-muted">
+          <div className="mt-4 rounded-[var(--radius-sm)] bg-surface-2 p-3 text-xs text-muted">
             <Info size={14} className="mr-1 inline" />
             {t("Reminders for these sessions can be set in Settings → Reminders.", "Les rappels de ces séances se règlent dans Réglages → Rappels.")}
           </div>
@@ -131,7 +131,7 @@ export default function RoutinePage() {
               const lock = exerciseLock(ex, clearance);
               const isEditing = editing === item.exerciseId;
               return (
-                <li key={item.exerciseId} className={cn("rounded-2xl border border-border p-3", !item.enabled && "opacity-55")}>
+                <li key={item.exerciseId} className={cn("rounded-[var(--radius)] border border-border p-3", !item.enabled && "opacity-55")}>
                   <div className="flex items-center gap-2">
                     <div className="flex flex-col">
                       <button type="button" aria-label={t("Move up", "Monter")} onClick={() => move(idx, -1)} className="rounded p-0.5 text-muted hover:text-text disabled:opacity-30" disabled={idx === 0}>
@@ -222,7 +222,7 @@ export default function RoutinePage() {
                     setPicker(false);
                     toast(e.therapistDiscussion ? t("Added — remember to agree CRPS techniques with your therapist", "Ajouté — validez les techniques SDRC avec votre thérapeute") : t("Added to your routine", "Ajouté à votre routine"));
                   }}
-                  className="flex w-full items-center justify-between gap-2 rounded-xl border border-border p-3 text-left hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-border p-3 text-left hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <span>
                     <span className="block font-medium">{tl(e.name)}</span>

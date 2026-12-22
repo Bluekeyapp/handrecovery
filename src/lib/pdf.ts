@@ -7,9 +7,9 @@ import { clearanceSummary } from "./report";
 import { formatDate, listDays } from "./dates";
 import { getExercise } from "./exercises";
 
-const ACCENT: [number, number, number] = [11, 114, 133];
-const MUTED: [number, number, number] = [91, 109, 116];
-const TEXT: [number, number, number] = [19, 35, 42];
+const ACCENT: [number, number, number] = [194, 29, 58]; // Elo crimson #C21D3A
+const MUTED: [number, number, number] = [107, 96, 96];
+const TEXT: [number, number, number] = [27, 21, 21];
 
 /** jsPDF's built-in fonts only cover Latin-1/WinAnsi: map the few symbols we use. */
 function clean(s: string | null | undefined): string {
@@ -71,8 +71,8 @@ export function generateReportPDF(r: Report): jsPDF {
       head: [head.map(clean)],
       body: body.map((row) => row.map((c) => clean(c == null ? "–" : String(c)))),
       margin: { left: M, right: M },
-      styles: { font: "helvetica", fontSize: 8.5, cellPadding: 1.6, textColor: TEXT, lineColor: [220, 227, 230], lineWidth: 0.1 },
-      headStyles: { fillColor: [238, 243, 244], textColor: TEXT, fontStyle: "bold" },
+      styles: { font: "helvetica", fontSize: 8.5, cellPadding: 1.6, textColor: TEXT, lineColor: [236, 227, 224], lineWidth: 0.1 },
+      headStyles: { fillColor: [245, 239, 237], textColor: TEXT, fontStyle: "bold" },
       columnStyles: widths ? Object.fromEntries(widths.map((w, i) => [i, { cellWidth: w }])) : undefined,
       theme: "grid",
     });
@@ -149,8 +149,8 @@ export function generateReportPDF(r: Report): jsPDF {
       doc.text(String(v), M + 2, yy + 1);
     }
     const series: ["painBefore" | "painAfter", [number, number, number]][] = [
-      ["painBefore", [0, 137, 163]],
-      ["painAfter", [108, 95, 199]],
+      ["painBefore", [194, 29, 58]],
+      ["painAfter", [58, 110, 165]],
     ];
     for (const [key, col] of series) {
       doc.setDrawColor(...col).setLineWidth(0.6).setFillColor(...col);

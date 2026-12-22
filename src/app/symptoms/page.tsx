@@ -78,14 +78,14 @@ export default function SymptomsPage() {
 
   return (
     <div>
-      <PageHeader title={t("Pain & Symptoms", "Douleur et symptômes")} subtitle={t("Record how your left hand feels each day. Alerts highlight changes so you can reduce load or contact your clinician.", "Notez chaque jour l'état de votre main gauche. Les alertes signalent les changements pour alléger la charge ou contacter votre clinicien.")} />
+      <PageHeader title={t("Pain &", "Douleur et")} accent={t("symptoms", "symptômes")} subtitle={t("Record how your left hand feels each day. Alerts highlight changes so you can reduce load or contact your clinician.", "Notez chaque jour l'état de votre main gauche. Les alertes signalent les changements pour alléger la charge ou contacter votre clinicien.")} />
       <AlertsPanel alerts={alerts} />
       <div className="mt-4">
         <Tabs value={tab} onChange={setTab} tabs={[{ value: "log", label: t("Daily log", "Saisie du jour") }, { value: "charts", label: t("Charts", "Graphiques") }, { value: "history", label: t("History", "Historique") }]} />
       </div>
 
       {tab === "log" && (
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.5fr_1fr]">
+        <div className="grid grid-cols-1 gap-5">
           <div className="space-y-4">
             <Card>
               <div className="flex flex-wrap items-end justify-between gap-3">
@@ -135,7 +135,7 @@ export default function SymptomsPage() {
                 <Switch checked={form.weakness} onChange={(v) => set("weakness", v)} label={t("New weakness", "Nouvelle faiblesse")} />
               </div>
               {redFlag && (
-                <div className="mt-3 rounded-xl bg-danger-soft p-3 text-sm">
+                <div className="mt-3 rounded-[var(--radius-sm)] bg-danger-soft p-3 text-sm">
                   <strong className="text-danger">{t("Please consider a medical assessment.", "Envisagez une consultation médicale.")}</strong> {tl(SEEK_ADVICE)}
                 </div>
               )}
@@ -187,7 +187,7 @@ export default function SymptomsPage() {
               ]}
             />
           </Card>
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5">
             <Card>
               <CardTitle>{t("Weekly average pain", "Douleur moyenne par semaine")}</CardTitle>
               <BarsChart data={weekly} xKey="week" xFormatter={(v) => formatDate(v, lang, { day: "numeric", month: "short" })} yDomain={[0, 10]} series={[{ key: "avgPain", label: t("Average pain", "Douleur moyenne") }]} />

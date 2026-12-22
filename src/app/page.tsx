@@ -1,16 +1,17 @@
 "use client";
 import Link from "next/link";
 import { useMemo } from "react";
-import { Activity, ArrowDownRight, ArrowRight, ArrowUpRight, CalendarClock, CheckCircle2, Circle, Droplets, Hand, Minus, Play, Ruler, TrendingUp } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle2, Circle, Droplets, Hand, Minus, Play, Ruler, TrendingUp } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { useAlerts, useKV, useMeasurements, useSessions, useSymptoms } from "@/lib/hooks";
 import { addDays, daysBetween, formatDate, todayISO } from "@/lib/dates";
 import { avgTipToPalm, nextSession, periodStats } from "@/lib/stats";
 import { getExercise } from "@/lib/exercises";
+import { PHASES } from "@/lib/safety";
 import { AlertsPanel, PhaseCard, RestrictionsCard } from "@/components/shared";
 import { Disclaimer } from "@/components/Disclaimer";
 import { TrendChart } from "@/components/charts";
-import { Badge, btnClass, Card, CardTitle, cn, levelLabel, painColor, SampleBadge } from "@/components/ui";
+import { Badge, btnClass, Card, CardTitle, cn, levelLabel, painColor, SampleBadge, SectionTitle } from "@/components/ui";
 
 function Delta({ value, goodWhenDown, unit = "" }: { value: number | null; goodWhenDown?: boolean; unit?: string }) {
   if (value == null) return <span className="text-muted">—</span>;
@@ -32,6 +33,7 @@ export default function Dashboard() {
   const { t, tl, lang } = usePrefs();
   const [profile] = useKV("profile");
   const [routine] = useKV("routine");
+  const [phase] = useKV("phase");
   const symptoms = useSymptoms() ?? [];
   const sessions = useSessions() ?? [];
   const measurements = useMeasurements() ?? [];
@@ -62,140 +64,156 @@ export default function Dashboard() {
   const weeksSinceSurgery = Math.floor(daysBetween(profile.surgeryDate, today) / 7);
   const tip = latestM ? avgTipToPalm(latestM) : null;
 
+  const phaseDef = PHASES.find((p) => p.phase === phase.current)!;
+  const plannedToday = isRoutineDay ? routine.sessionsPerDay : 0;
+  const allDoneToday = plannedToday > 0 && todaySessions.length >= plannedToday;
+  const dayName = new Date().toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { weekday: "short" }).replace(".", "");
+
   return (
-    <div className="space-y-5">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-sm text-muted">{formatDate(today, lang, { weekday: "long", day: "numeric", month: "long" })}</p>
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-[28px]">
-            {profile.displayName ? `${t("Hello", "Bonjour")} ${profile.displayName}` : t("Your recovery today", "Votre récupération aujourd'hui")}
-          </h1>
-          <p className="mt-1 text-sm text-muted">
-            {t("Left hand & wrist", "Main et poignet gauches")} · {t("week", "semaine")} {weeksSinceSurgery} {t("since surgery", "depuis l'opération")}{" "}
-            <span className="text-xs">({t("for reference only — never used to unlock exercises", "à titre indicatif — jamais utilisé pour déverrouiller des exercices")})</span>
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link href="/symptoms/" className={btnClass("outline")}>
-            <Activity size={18} /> {t("Log symptoms", "Noter mes symptômes")}
+    <div className="space-y-3">
+      {/* Today's session — dark crimson hero card, as on the Elo Fitness home screen */}
+      <section className="hero animate-rise px-[22px] pt-6 pb-[22px]" aria-labelledby="hero-title">
+        <p className="inline-block rounded-full bg-white/15 px-3 py-1.5 text-[0.76rem] font-semibold">
+          {t("Phase", "Phase")} {phase.current} • {tl(phaseDef.name)}
+        </p>
+        <h1 id="hero-title" className="mt-3.5 mb-2 text-[clamp(1.8rem,8vw,2.4rem)] leading-[1.02] font-bold">
+          {!isRoutineDay
+            ? t("Rest day", "Jour de repos")
+            : allDoneToday
+              ? t("Today's sessions done!", "Séances du jour terminées !")
+              : profile.displayName
+                ? `${t("Hello", "Bonjour")} ${profile.displayName}`
+                : t("Today's session", "Séance du jour")}
+        </h1>
+        <p className="text-white/80">
+          {dayName} • {enabledItems.length} {t("exercises", "exercices")} • {doneToday.size ? `${doneToday.size}/${enabledItems.length} ${t("done", "faits")}` : t("not started yet", "pas encore commencée")}
+        </p>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <Link href="/session/" className={btnClass("light", "md")}>
+            <Play size={17} fill="currentColor" /> {todaySessions.length ? t("New session", "Nouvelle séance") : t("Start", "Commencer")}
           </Link>
-          <Link href="/session/" className={btnClass()}>
-            <Play size={18} /> {t("Start session", "Démarrer la séance")}
+          <Link href="/symptoms/" className={btnClass("ghost", "md", "bg-white/12 text-white hover:bg-white/20")}>
+            <Activity size={17} /> {t("Log symptoms", "Noter mes symptômes")}
           </Link>
         </div>
-      </header>
+      </section>
 
       <AlertsPanel alerts={alerts} />
 
-      {/* Recovery summary */}
-      <section className="card overflow-hidden" aria-label={t("Recovery summary", "Résumé de récupération")}>
-        <div className="grid lg:grid-cols-[1.2fr_1fr]">
-          <div className="border-b border-border p-5 lg:border-r lg:border-b-0">
-            <div className="mb-3 text-xs font-semibold tracking-wide text-muted uppercase">{t("Current recovery phase", "Phase de récupération actuelle")}</div>
-            <PhaseCard alerts={alerts} />
-          </div>
-          <div className="grid grid-cols-2 gap-4 bg-surface-2/50 p-5">
-            <div>
-              <div className="text-xs font-medium text-muted">{t("Today's sessions", "Séances du jour")}</div>
-              <div className="tabular mt-0.5 text-2xl font-semibold">
-                {todaySessions.length}
-                <span className="text-base text-muted"> / {isRoutineDay ? routine.sessionsPerDay : 0}</span>
-              </div>
-            </div>
-            <div>
-              <div className="text-xs font-medium text-muted">{t("Exercises completed", "Exercices réalisés")}</div>
-              <div className="tabular mt-0.5 text-2xl font-semibold">
-                {doneToday.size}
-                <span className="text-base text-muted"> / {enabledItems.length}</span>
-              </div>
-            </div>
-            <div className="col-span-2">
-              <div className="flex items-center gap-1.5 text-xs font-medium text-muted">
-                <CalendarClock size={14} /> {t("Next scheduled session", "Prochaine séance prévue")}
-              </div>
-              <div className="mt-0.5 font-semibold">
-                {next
-                  ? `${next.date.toDateString() === new Date().toDateString() ? t("Today", "Aujourd'hui") : next.date.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { weekday: "long" })} ${t("at", "à")} ${next.date.toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" })}`
-                  : t("No session scheduled", "Aucune séance prévue")}
-              </div>
-            </div>
-          </div>
+      {/* Stat trio */}
+      <div className="grid grid-cols-3 gap-2">
+        <div className="card rounded-[var(--radius-sm)] px-3.5 py-3">
+          <strong className="tabular block text-[1.45rem] tracking-[-0.03em]">
+            {todaySessions.length}
+            <small className="text-[0.8rem] font-semibold text-muted">/{plannedToday}</small>
+          </strong>
+          <span className="text-[0.78rem] text-muted">{t("Sessions today", "Séances du jour")}</span>
         </div>
+        <div className="card rounded-[var(--radius-sm)] px-3.5 py-3">
+          <strong className="tabular block text-[1.45rem] tracking-[-0.03em]">
+            {doneToday.size}
+            <small className="text-[0.8rem] font-semibold text-muted">/{enabledItems.length}</small>
+          </strong>
+          <span className="text-[0.78rem] text-muted">{t("Exercises", "Exercices")}</span>
+        </div>
+        <Link href="/symptoms/" className="card press rounded-[var(--radius-sm)] px-3.5 py-3">
+          <strong className="tabular block text-[1.45rem] tracking-[-0.03em]">
+            {todayLog && (todayLog.painBefore != null || todayLog.painAfter != null) ? (
+              <>
+                <span style={{ color: todayLog.painBefore != null ? painColor(todayLog.painBefore) : undefined }}>{todayLog.painBefore ?? "—"}</span>
+                <span className="text-muted">→</span>
+                <span style={{ color: todayLog.painAfter != null ? painColor(todayLog.painAfter) : undefined }}>{todayLog.painAfter ?? "—"}</span>
+              </>
+            ) : (
+              "—"
+            )}
+            <small className="text-[0.8rem] font-semibold text-muted">/10</small>
+          </strong>
+          <span className="text-[0.78rem] text-muted">{t("Pain today", "Douleur du jour")}</span>
+        </Link>
+      </div>
+      <p className="px-1 text-xs text-muted">
+        <CalendarClock size={13} className="mr-1 inline -translate-y-px" />
+        {t("Next session", "Prochaine séance")} :{" "}
+        <strong className="text-text">
+          {next
+            ? `${next.date.toDateString() === new Date().toDateString() ? t("today", "aujourd'hui") : next.date.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { weekday: "long" })} ${t("at", "à")} ${next.date.toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" })}`
+            : t("none scheduled", "aucune prévue")}
+        </strong>{" "}
+        · {t("week", "semaine")} {weeksSinceSurgery} {t("since surgery", "depuis l'opération")} ({t("for reference only", "à titre indicatif")})
+      </p>
+
+      <section className="pt-5" aria-labelledby="phase-title">
+        <SectionTitle note={`${phase.current}/4`}>
+          <span id="phase-title">{t("Recovery phase", "Phase de récupération")}</span>
+        </SectionTitle>
+        <Card>
+          <PhaseCard alerts={alerts} />
+        </Card>
       </section>
 
       {/* Status tiles */}
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label={t("Status", "État")}>
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            {t("Pain today", "Douleur aujourd'hui")} {todayLog?.sample && <SampleBadge />}
-          </div>
-          {todayLog && (todayLog.painBefore != null || todayLog.painAfter != null) ? (
-            <div className="tabular mt-1 flex items-baseline gap-2 text-2xl font-semibold">
-              <span style={{ color: todayLog.painBefore != null ? painColor(todayLog.painBefore) : undefined }}>{todayLog.painBefore ?? "—"}</span>
-              <ArrowRight size={16} className="text-muted" />
-              <span style={{ color: todayLog.painAfter != null ? painColor(todayLog.painAfter) : undefined }}>{todayLog.painAfter ?? "—"}</span>
-              <span className="text-sm font-normal text-muted">/10</span>
+      <section className="pt-5" aria-labelledby="status-title">
+        <SectionTitle note={latestM ? `${t("last measured", "dernière mesure")} ${formatDate(latestM.date, lang, { day: "numeric", month: "short" })}` : undefined}>
+          <span id="status-title">{t("Where you are", "Où vous en êtes")}</span>
+        </SectionTitle>
+        <div className="grid grid-cols-2 gap-2">
+          <Card className="rounded-[var(--radius-sm)] p-3.5">
+            <div className="flex items-center justify-between gap-1 text-[0.78rem] text-muted">
+              <span className="flex items-center gap-1">
+                <Hand size={13} /> {t("Fingers", "Doigts")}
+              </span>
+              {latestM?.sample && <SampleBadge />}
             </div>
-          ) : (
-            <Link href="/symptoms/" className="mt-1 block text-sm font-medium text-accent">
-              {t("Not logged yet →", "Pas encore noté →")}
-            </Link>
-          )}
-          <div className="mt-0.5 text-xs text-muted">{t("before → after exercise", "avant → après exercice")}</div>
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span className="flex items-center gap-1">
-              <Hand size={13} /> {t("Finger mobility", "Mobilité des doigts")}
-            </span>
-            {latestM?.sample && <SampleBadge />}
-          </div>
-          {latestM ? (
-            <>
-              <div className="tabular mt-1 text-2xl font-semibold">{tip != null ? `${tip} cm` : "—"}</div>
-              <div className="text-xs text-muted">
-                {t("fingertip-to-palm", "pulpe-paume")} · {t("fist", "poing")}: {latestM.fist === "full" ? t("full", "complet") : latestM.fist === "partial" ? t("partial", "partiel") : latestM.fist === "unable" ? t("not possible", "impossible") : "—"}
+            {latestM ? (
+              <>
+                <div className="tabular mt-1 text-[1.45rem] font-bold tracking-[-0.03em]">{tip != null ? `${tip} cm` : "—"}</div>
+                <div className="text-xs text-muted">
+                  {t("fingertip-to-palm", "pulpe-paume")} · {t("fist", "poing")} {latestM.fist === "full" ? t("full", "complet") : latestM.fist === "partial" ? t("partial", "partiel") : latestM.fist === "unable" ? t("not possible", "impossible") : "—"}
+                </div>
+              </>
+            ) : (
+              <Link href="/mobility/" className="mt-1 block text-sm font-semibold text-accent-strong">
+                {t("Add a measurement →", "Ajouter une mesure →")}
+              </Link>
+            )}
+          </Card>
+          <Card className="rounded-[var(--radius-sm)] p-3.5">
+            <div className="flex items-center justify-between gap-1 text-[0.78rem] text-muted">
+              <span className="flex items-center gap-1">
+                <Ruler size={13} /> {t("Wrist", "Poignet")}
+              </span>
+              {latestM?.sample && <SampleBadge />}
+            </div>
+            {latestM && (latestM.wristExtension != null || latestM.wristFlexion != null) ? (
+              <>
+                <div className="tabular mt-1 text-[1.45rem] font-bold tracking-[-0.03em]">
+                  {latestM.wristExtension ?? "—"}° <span className="text-base font-normal text-muted">/</span> {latestM.wristFlexion ?? "—"}°
+                </div>
+                <div className="text-xs text-muted">{t("extension / flexion", "extension / flexion")}</div>
+              </>
+            ) : (
+              <Link href="/mobility/" className="mt-1 block text-sm font-semibold text-accent-strong">
+                {t("Add a measurement →", "Ajouter une mesure →")}
+              </Link>
+            )}
+          </Card>
+          <Card className="col-span-2 flex items-center justify-between gap-3 rounded-[var(--radius-sm)] p-3.5">
+            <div>
+              <div className="flex items-center gap-1 text-[0.78rem] text-muted">
+                <Droplets size={13} /> {t("Swelling", "Gonflement")}
               </div>
-            </>
-          ) : (
-            <Link href="/mobility/" className="mt-1 block text-sm font-medium text-accent">
-              {t("Add a measurement →", "Ajouter une mesure →")}
-            </Link>
-          )}
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span className="flex items-center gap-1">
-              <Ruler size={13} /> {t("Wrist mobility", "Mobilité du poignet")}
-            </span>
-            {latestM?.sample && <SampleBadge />}
-          </div>
-          {latestM && (latestM.wristExtension != null || latestM.wristFlexion != null) ? (
-            <>
-              <div className="tabular mt-1 text-2xl font-semibold">
-                {latestM.wristExtension ?? "—"}° <span className="text-base font-normal text-muted">/</span> {latestM.wristFlexion ?? "—"}°
-              </div>
-              <div className="text-xs text-muted">{t("extension / flexion", "extension / flexion")}</div>
-            </>
-          ) : (
-            <Link href="/mobility/" className="mt-1 block text-sm font-medium text-accent">
-              {t("Add a measurement →", "Ajouter une mesure →")}
-            </Link>
-          )}
-        </Card>
-        <Card className="p-4">
-          <div className="flex items-center justify-between text-xs font-medium text-muted">
-            <span className="flex items-center gap-1">
-              <Droplets size={13} /> {t("Swelling", "Gonflement")}
-            </span>
-            {latestLog?.sample && <SampleBadge />}
-          </div>
-          <div className="mt-1 text-2xl font-semibold">{latestLog ? levelLabel(latestLog.swelling, t) : "—"}</div>
-          <div className="text-xs text-muted">{latestLog ? `${t("last logged", "dernière saisie")} ${formatDate(latestLog.date, lang, { day: "numeric", month: "short" })}` : t("No log yet", "Pas de saisie")}</div>
-        </Card>
+              <div className="text-[1.2rem] font-bold tracking-[-0.03em]">{latestLog ? levelLabel(latestLog.swelling, t) : "—"}</div>
+            </div>
+            <div className="text-right text-xs text-muted">
+              {latestLog?.sample && <SampleBadge />}
+              <div>{latestLog ? `${t("last logged", "dernière saisie")} ${formatDate(latestLog.date, lang, { day: "numeric", month: "short" })}` : t("No log yet", "Pas de saisie")}</div>
+            </div>
+          </Card>
+        </div>
       </section>
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid grid-cols-1 gap-5">
         <div className="space-y-5">
           <Card>
             <CardTitle icon={<TrendingUp size={18} />}>{t("Last 7 days vs previous 7 days", "7 derniers jours vs 7 précédents")}</CardTitle>

@@ -57,7 +57,7 @@ export function LateralityTrainer({ onClose }: { onClose: () => void }) {
           <p>{t("A hand will appear in different positions. Tap whether it is a LEFT or RIGHT hand as quickly and accurately as you can. Try not to move your own hands.", "Une main apparaîtra dans différentes positions. Touchez GAUCHE ou DROITE aussi vite et justement que possible. Essayez de ne pas bouger vos mains.")}</p>
           <p className="text-muted">{t("Stop if this becomes distressing or increases pain. Use only if agreed with your therapist.", "Arrêtez si cela devient éprouvant ou augmente la douleur. À utiliser seulement si convenu avec votre thérapeute.")}</p>
           {!!history?.length && (
-            <div className="rounded-xl bg-surface-2 p-3">
+            <div className="rounded-[var(--radius-sm)] bg-surface-2 p-3">
               <div className="mb-1 text-xs font-medium text-muted">{t("Recent results", "Résultats récents")}</div>
               {history.map((h) => (
                 <div key={h.id} className="tabular flex justify-between text-xs">
@@ -79,7 +79,7 @@ export function LateralityTrainer({ onClose }: { onClose: () => void }) {
           <div className="tabular mb-2 text-center text-sm text-muted">
             {i + 1} / {TOTAL}
           </div>
-          <div className={`mx-auto h-64 w-64 rounded-3xl bg-surface-2 p-2 transition-colors ${flash === true ? "ring-4 ring-ok/50" : flash === false ? "ring-4 ring-danger/50" : ""}`}>
+          <div className={`mx-auto h-64 w-64 rounded-[var(--radius)] bg-surface-2 p-2 transition-colors ${flash === true ? "ring-4 ring-ok/50" : flash === false ? "ring-4 ring-danger/50" : ""}`}>
             <LateralityHand {...trials[i]} />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3">

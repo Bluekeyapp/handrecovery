@@ -62,7 +62,7 @@ export default function ReportsPage() {
   return (
     <div>
       <PageHeader
-        title={t("Recovery Reports", "Rapports de récupération")}
+        title={t("Recovery", "Rapports de")} accent={t("reports", "récupération")}
         subtitle={t("Automatic weekly and monthly summaries to share with your surgeon, physiotherapist, occupational therapist or pain specialist.", "Synthèses hebdomadaires et mensuelles automatiques à partager avec votre chirurgien, kiné, ergothérapeute ou médecin de la douleur.")}
         action={
           <Button onClick={exportPDF}>
@@ -98,7 +98,7 @@ export default function ReportsPage() {
         </Notice>
       )}
 
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         <Card className="p-4">
           <Stat label={t("Sessions completed", "Séances réalisées")} value={`${c.sessionsDone}/${c.sessionsPlanned}`} sub={`${t("previous", "précédente")}: ${p.sessionsDone}/${p.sessionsPlanned}`} />
         </Card>
@@ -113,7 +113,7 @@ export default function ReportsPage() {
         </Card>
       </div>
 
-      <div className="mt-5 grid gap-5 lg:grid-cols-2">
+      <div className="mt-5 grid gap-5">
         <Card>
           <CardTitle icon={<Info size={18} />}>{t("General observations", "Observations générales")}</CardTitle>
           <ul className="list-disc space-y-1.5 pl-5 text-sm">

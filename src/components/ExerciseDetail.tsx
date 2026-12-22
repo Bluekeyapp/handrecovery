@@ -70,7 +70,7 @@ export function ExerciseDetail({ ex, onClose }: { ex: ExerciseDef | null; onClos
     >
       <div className="grid grid-cols-1 gap-5 md:grid-cols-[1fr_1.1fr]">
         <div>
-          <div className={`relative rounded-2xl bg-surface-2 p-3 ${lock.locked ? "opacity-70" : ""}`}>
+          <div className={`relative rounded-[var(--radius)] bg-surface-2 p-3 ${lock.locked ? "opacity-70" : ""}`}>
             <HandIllustration kind={ex.illustration} size="lg" controls />
             {lock.locked && (
               <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">
@@ -105,7 +105,7 @@ export function ExerciseDetail({ ex, onClose }: { ex: ExerciseDef | null; onClos
               );
             })}
           </dl>
-          <div className="mt-4 rounded-2xl border border-border p-3 text-sm">
+          <div className="mt-4 rounded-[var(--radius)] border border-border p-3 text-sm">
             <div className="text-xs font-medium text-muted">{t("Dose", "Dosage")}</div>
             {ex.reference ? (
               <>
@@ -155,7 +155,7 @@ export function ExerciseDetail({ ex, onClose }: { ex: ExerciseDef | null; onClos
               ))}
             </ol>
           </section>
-          <section className="rounded-2xl bg-danger-soft p-3">
+          <section className="rounded-[var(--radius)] bg-danger-soft p-3">
             <h3 className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-danger">
               <Ban size={15} /> {t("When to stop", "Quand arrêter")}
             </h3>

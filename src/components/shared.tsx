@@ -87,7 +87,7 @@ export function RestrictionsCard() {
         {t("Clearance & restrictions", "Autorisations et restrictions")}
       </CardTitle>
       <ClearanceStatus c={c} />
-      <div className="mt-3 rounded-xl bg-surface-2 p-3 text-sm">
+      <div className="mt-3 rounded-[var(--radius-sm)] bg-surface-2 p-3 text-sm">
         <div className="text-xs font-medium text-muted">{t("Current restrictions from your clinicians", "Restrictions actuelles de vos soignants")}</div>
         <div className="mt-0.5 whitespace-pre-wrap">{c.restrictions || t("None recorded. Add any restriction given by your surgeon or therapist.", "Aucune enregistrée. Ajoutez toute restriction donnée par votre chirurgien ou thérapeute.")}</div>
       </div>
@@ -161,7 +161,7 @@ export function PhaseCard({ alerts }: { alerts: Alert[] }) {
           {PHASES.map((p) => {
             const blocked = p.requiresResistance && !resistanceCleared(c);
             return (
-              <button key={p.phase} type="button" disabled={blocked} onClick={() => setTarget(p.phase)} className={cn("flex w-full items-start gap-3 rounded-2xl border p-3 text-left", target === p.phase ? "border-accent bg-accent-soft" : "border-border", blocked && "cursor-not-allowed opacity-55")}>
+              <button key={p.phase} type="button" disabled={blocked} onClick={() => setTarget(p.phase)} className={cn("flex w-full items-start gap-3 rounded-[var(--radius)] border p-3 text-left", target === p.phase ? "border-accent bg-accent-soft" : "border-border", blocked && "cursor-not-allowed opacity-55")}>
                 <span className="tabular mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-sm font-semibold">{p.phase}</span>
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 font-medium">

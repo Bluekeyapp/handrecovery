@@ -2,56 +2,77 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Elo Fitness design system: warm white, near-black ink, refined crimson; warm near-black in dark mode.
+   Type: Inter Tight (UI and headings), Instrument Serif italic for the occasional accent word (.serif). */
 :root {
-  --bg: #f6f8f9;
+  --bg: #fbf8f7;
   --surface: #ffffff;
-  --surface-2: #eef3f4;
-  --border: #dbe3e6;
-  --text: #13232a;
-  --muted: #5b6d74;
-  --accent: #0b7285;
-  --accent-strong: #095c6b;
-  --accent-soft: #e0f1f3;
+  --surface-2: #f5efed;
+  --border: #ece3e0;
+  --text: #1b1515;
+  --muted: #6b6060;
+  --accent: #c21d3a; /* rouge Elo */
+  --accent-strong: #a8172f; /* crimson dark enough to read on light surfaces */
+  --accent-soft: #fbedee; /* blush */
   --accent-text: #ffffff;
-  --info: #2f6fb3;
-  --info-soft: #e5eef8;
-  --ok: #2b7a4b;
-  --ok-soft: #e3f2e8;
-  --warn: #9a5b00;
-  --warn-soft: #fbf0dc;
+  --on-text: #ffffff; /* text on an ink (var(--text)) background */
+  --info: #2f5f9e;
+  --info-soft: #ecf1f8;
+  --ok: #1e7a48;
+  --ok-soft: #e6f3ec;
+  --warn: #6b4a12;
+  --warn-soft: #fff4e0;
+  --warn-border: #ebcb8b;
   --danger: #b42318;
-  --danger-soft: #fde8e6;
-  --chart-1: #0089a3;
-  --chart-2: #6c5fc7;
-  --chart-3: #c2731a;
-  --chart-grid: #e3e9eb;
-  --shadow: 0 1px 2px rgb(16 40 48 / 0.06), 0 1px 3px rgb(16 40 48 / 0.05);
+  --danger-soft: #fdeceb;
+  --chart-1: #c21d3a;
+  --chart-2: #3a6ea5;
+  --chart-3: #b57a12;
+  --chart-grid: #efe7e4;
+  --bar-bg: rgb(255 255 255 / 0.9);
+  --hero-edge: transparent;
+  --radius: 22px;
+  --radius-sm: 14px;
+  --shadow: 0 1px 2px rgb(27 21 21 / 0.04), 0 10px 28px -14px rgb(27 21 21 / 0.18);
+  --shadow-lg: 0 2px 6px rgb(27 21 21 / 0.05), 0 24px 48px -20px rgb(27 21 21 / 0.28);
+  --bar-shadow: 0 2px 6px rgb(27 21 21 / 0.06), 0 18px 40px -16px rgb(27 21 21 / 0.35);
+  --tabbar-h: 66px;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
 }
 
 .dark {
-  --bg: #0b1416;
-  --surface: #111d20;
-  --surface-2: #17262a;
-  --border: #25373c;
-  --text: #e4eef0;
-  --muted: #92a6ac;
-  --accent: #3fb6c6;
-  --accent-strong: #66c9d6;
-  --accent-soft: #123338;
-  --accent-text: #06272c;
-  --info: #7fb1e6;
-  --info-soft: #14263a;
-  --ok: #6cc893;
-  --ok-soft: #12291c;
-  --warn: #f0b75e;
-  --warn-soft: #2d2210;
-  --danger: #ff8a80;
-  --danger-soft: #34171a;
-  --chart-1: #1fa3b5;
-  --chart-2: #9182ee;
-  --chart-3: #d68a36;
-  --chart-grid: #22343a;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
+  --bg: #141011;
+  --surface: #1e1819;
+  --surface-2: #2a2223;
+  --border: #3a3031;
+  --text: #f5eeec;
+  --muted: #bbaead;
+  --accent: #f2637a;
+  --accent-strong: #f2637a;
+  --accent-soft: #3a1d23;
+  --accent-text: #1b1515;
+  --on-text: #1b1515;
+  --info: #8fb4e6;
+  --info-soft: #1b2330;
+  --ok: #5ccb91;
+  --ok-soft: #15281e;
+  --warn: #f3d58f;
+  --warn-soft: #3a2c12;
+  --warn-border: #6e5520;
+  --danger: #ff8a7d;
+  --danger-soft: #3a1a1a;
+  --chart-1: #f2637a;
+  --chart-2: #6f98e0;
+  --chart-3: #cc8833;
+  --chart-grid: #2f2627;
+  --bar-bg: rgb(30 24 25 / 0.88);
+  --hero-edge: rgb(255 255 255 / 0.08);
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -14px rgb(0 0 0 / 0.6);
+  --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.35), 0 24px 48px -20px rgb(0 0 0 / 0.7);
+  --bar-shadow: 0 2px 6px rgb(0 0 0 / 0.3), 0 18px 40px -16px rgb(0 0 0 / 0.7);
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -73,23 +94,51 @@
   --color-warn-soft: var(--warn-soft);
   --color-danger: var(--danger);
   --color-danger-soft: var(--danger-soft);
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-on-text: var(--on-text);
+  --color-warn-border: var(--warn-border);
+  --font-sans: var(--font-inter-tight), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-instrument-serif), Georgia, serif;
+  --radius-card: var(--radius);
 }
 
 html {
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
+  touch-action: manipulation;
+  scroll-padding-top: 80px;
 }
 body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-feature-settings: "cv11", "ss01";
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+/* iOS zooms into fields with text under 16px: keep them at 16px or more. */
+input,
+select,
+textarea {
+  font-size: max(16px, 1em);
+}
+h1,
+h2,
+h3 {
+  letter-spacing: -0.03em;
+}
+
+/* Accent word in a headline, e.g. "Votre <span class="serif">récupération</span>". */
+.serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  color: var(--accent);
 }
 
 *:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 3px solid var(--accent);
   outline-offset: 2px;
   border-radius: 6px;
 }
@@ -97,8 +146,41 @@ body {
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius);
   box-shadow: var(--shadow);
+}
+
+/* Today's session: dark card tinted with crimson, as on the Elo Fitness home screen. */
+.hero {
+  position: relative;
+  overflow: hidden;
+  color: #fff;
+  border-radius: 28px;
+  background:
+    radial-gradient(140% 120% at 100% 0%, color-mix(in srgb, var(--accent) 70%, transparent), transparent 58%),
+    linear-gradient(160deg, #2b2121, #171111);
+  box-shadow: var(--shadow-lg), inset 0 0 0 1px var(--hero-edge);
+}
+
+/* Full-screen rest / hold moments in the session player. */
+.rest-screen {
+  color: #fff;
+  background: radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, #c21d3a 85%, #000), #171111 75%);
+}
+
+.bar-track {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.bar-track > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.3s ease;
 }
 
 .tabular {
@@ -121,6 +203,30 @@ body {
 }
 .animate-in {
   animation: fade-up 0.22s ease-out both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+.animate-rise {
+  animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.animate-pop {
+  animation: pop 0.45s 0.1s cubic-bezier(0.2, 1.5, 0.4, 1) both;
+}
+.press {
+  transition: transform 0.1s;
+}
+.press:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 @media (prefers-reduced-motion: reduce) {

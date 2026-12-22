@@ -11,6 +11,7 @@ import { getDB, upsertSymptom } from "@/lib/db";
 import { todayISO } from "@/lib/dates";
 import type { SessionItemLog } from "@/lib/types";
 import { HandIllustration } from "@/components/HandIllustration";
+import { CountdownRing } from "@/components/CountdownRing";
 import { AlertsPanel } from "@/components/shared";
 import { Badge, btnClass, Button, Card, cn, Field, Notice, PainScale, Segmented, Switch, Textarea } from "@/components/ui";
 
@@ -238,7 +239,7 @@ export default function SessionPage() {
     return (
       <div className="space-y-4">
         <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Rehabilitation session", "Séance de rééducation")}</h1>
+          <h1 className="text-[2.1rem] leading-[1.05] font-bold">{t("Rehab", "Séance de")} <span className="serif">{t("session", "rééducation")}</span></h1>
           <Link href="/" className={btnClass("ghost", "icon")} aria-label={t("Close", "Fermer")}>
             <X size={22} />
           </Link>
@@ -320,25 +321,27 @@ export default function SessionPage() {
       timed: t("Practise gently", "Pratiquez en douceur"),
       exdone: t("Exercise complete", "Exercice terminé"),
     };
-    const pct = ((s.idx + (s.phase === "exdone" ? 1 : 0)) / s.plan.length) * 100;
-    return (
+        return (
       <div className="flex min-h-[calc(100dvh-2rem)] flex-col">
+        {/* Segmented progress, one segment per exercise (Elo Fitness player) */}
         <div className="mb-3 flex items-center gap-3">
-          <div className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${pct}%` }} />
+          <div className="flex flex-1 gap-1" aria-label={`${s.idx + 1}/${s.plan.length}`} role="img">
+            {s.plan.map((_, i) => (
+              <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < s.idx || (i === s.idx && s.phase === "exdone") ? "bg-accent" : i === s.idx ? "bg-[color-mix(in_srgb,var(--accent)_45%,var(--surface-2))]" : "bg-surface-2")} />
+            ))}
           </div>
-          <span className="tabular text-sm text-muted">
-            {s.idx + 1}/{s.plan.length}
-          </span>
-          <Button size="sm" variant="ghost" className="text-danger" onClick={stop}>
-            <Square size={15} /> {t("Stop", "Arrêter")}
+          <Button size="sm" variant="outline" className="text-danger" onClick={stop}>
+            <Square size={14} /> {t("Stop", "Arrêter")}
           </Button>
         </div>
 
-        <h1 className="text-xl font-semibold tracking-tight">{tl(ex.name)}</h1>
+        <p className="text-[0.78rem] font-bold tracking-[0.08em] text-accent-strong uppercase">
+          {t("Exercise", "Exercice")} {s.idx + 1}/{s.plan.length}
+        </p>
+        <h1 className="text-[1.7rem] leading-tight font-bold">{tl(ex.name)}</h1>
         <p className="text-sm text-muted">{tl(ex.area)}</p>
 
-        <div className="my-3 rounded-3xl bg-surface-2 p-2">
+        <div className="card my-3 p-2">
           <HandIllustration kind={ex.illustration} size="lg" playing={!s.paused && s.phase !== "rest"} />
         </div>
 
@@ -381,46 +384,84 @@ export default function SessionPage() {
               </Button>
             </div>
           ) : (
-            <Card>
-              <div className="text-center" aria-live="polite">
-                <div className={cn("text-sm font-semibold uppercase tracking-wide", s.phase === "rest" ? "text-info" : s.phase === "hold" ? "text-accent" : "text-muted")}>{s.paused ? t("Paused", "En pause") : cue[s.phase]}</div>
-                {it.mode === "timed" ? (
-                  <div className="tabular my-2 text-6xl font-semibold">{fmt(s.remaining)}</div>
-                ) : (
-                  <>
-                    <div className="tabular my-1 text-6xl font-semibold">
-                      {s.rep}
-                      <span className="text-3xl text-muted">/{it.reps}</span>
+            <div aria-live="polite">
+              {s.phase === "rest" ? (
+                // Full-screen rest, as in Elo Fitness: dark crimson gradient, white ring and clock.
+                <div className="rest-screen fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 px-6 pt-[var(--safe-top)] pb-[calc(24px+var(--safe-bottom))] text-center">
+                  <span className="rounded-full bg-white/15 px-3.5 py-1.5 text-[0.8rem] font-bold tracking-[0.08em] uppercase">{s.paused ? t("Paused", "En pause") : t("Rest", "Repos")}</span>
+                  <CountdownRing light fraction={it.restSec ? s.remaining / (it.restSec * 1000) : 0} size={230}>
+                    <div className="tabular text-[3.6rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
+                    <div className="mt-1 text-sm text-white/75">{t("seconds", "secondes")}</div>
+                  </CountdownRing>
+                  <div>
+                    <div className="text-white/70">{t("Next", "Ensuite")}</div>
+                    <div className="text-xl font-bold">
+                      {tl(ex.name)} · {t("set", "série")} {s.setNo}/{it.sets}
                     </div>
-                    <div className="tabular text-sm text-muted">
+                  </div>
+                  <div className="flex w-full max-w-sm gap-2">
+                    <Button variant="ghost" size="lg" className="flex-1 bg-white/12 text-white hover:bg-white/20" onClick={() => dispatch({ type: "pause", v: !s.paused })}>
+                      {s.paused ? <Play size={19} /> : <Pause size={19} />} {s.paused ? t("Resume", "Reprendre") : t("Pause", "Pause")}
+                    </Button>
+                    <Button variant="light" size="lg" className="flex-1" onClick={() => dispatch({ type: "skipRest" })}>
+                      <SkipForward size={19} /> {t("Skip rest", "Passer")}
+                    </Button>
+                  </div>
+                  <Button variant="ghost" size="sm" className="text-white/80 hover:bg-white/10" onClick={stop}>
+                    <Square size={14} /> {t("Stop session", "Arrêter la séance")}
+                  </Button>
+                </div>
+              ) : (
+                <div className="text-center">
+                  <span className={cn("inline-block rounded-full px-3 py-1 text-[0.72rem] font-bold tracking-[0.06em] uppercase", s.phase === "hold" ? "bg-accent text-accent-text" : "bg-accent-soft text-accent-strong")}>{s.paused ? t("Paused", "En pause") : cue[s.phase]}</span>
+                  {it.mode === "timed" ? (
+                    <div className="mt-3">
+                      <CountdownRing fraction={it.minutes ? s.remaining / (it.minutes * 60000) : 0}>
+                        <div className="tabular text-[3rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
+                        <div className="mt-1 text-sm text-muted">{t("remaining", "restant")}</div>
+                      </CountdownRing>
+                    </div>
+                  ) : s.phase === "hold" ? (
+                    <div className="mt-3">
+                      <CountdownRing fraction={it.holdSec ? s.remaining / (it.holdSec * 1000) : 0} size={180}>
+                        <div className="tabular text-[2.8rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
+                        <div className="mt-1 text-sm text-muted">
+                          {t("rep", "rép.")} {s.rep + 1}/{it.reps}
+                        </div>
+                      </CountdownRing>
+                    </div>
+                  ) : (
+                    <div className="mt-1">
+                      <div key={s.rep} className="animate-pop tabular text-[clamp(4.5rem,24vw,6.5rem)] leading-none font-black tracking-[-0.05em] text-accent">
+                        {s.rep}
+                        <span className="text-[0.4em] font-bold text-muted">/{it.reps}</span>
+                      </div>
+                    </div>
+                  )}
+                  {it.mode === "reps" && (
+                    <div className="tabular mt-2 text-sm font-semibold text-muted">
                       {t("Set", "Série")} {s.setNo}/{it.sets}
-                      {(s.phase === "hold" || s.phase === "rest") && <span className="ml-2 font-semibold text-text">· {fmt(s.remaining)} s</span>}
                     </div>
-                  </>
-                )}
-              </div>
-              <div className="mt-4 grid grid-cols-3 gap-2">
-                <Button variant="outline" size="lg" onClick={() => dispatch({ type: "pause", v: !s.paused })} aria-label={s.paused ? t("Resume", "Reprendre") : t("Pause", "Pause")}>
-                  {s.paused ? <Play size={20} /> : <Pause size={20} />}
-                  <span className="hidden sm:inline">{s.paused ? t("Resume", "Reprendre") : t("Pause", "Pause")}</span>
+                  )}
+                </div>
+              )}
+              <div className="mt-5 grid grid-cols-[1fr_1.4fr_1fr] gap-2">
+                <Button variant="outline" size="lg" className="px-3" onClick={() => dispatch({ type: "pause", v: !s.paused })}>
+                  {s.paused ? <Play size={19} /> : <Pause size={19} />}
+                  {s.paused ? t("Resume", "Reprendre") : t("Pause", "Pause")}
                 </Button>
                 {s.phase === "manual" ? (
-                  <Button size="lg" onClick={() => dispatch({ type: "rep" })} aria-label={t("Count a repetition", "Compter une répétition")}>
-                    <Plus size={22} /> <span className="hidden sm:inline">{t("Rep", "Rép.")}</span>
-                  </Button>
-                ) : s.phase === "rest" ? (
-                  <Button size="lg" variant="secondary" onClick={() => dispatch({ type: "skipRest" })}>
-                    {t("Skip rest", "Passer")}
+                  <Button variant="accent" size="lg" onClick={() => dispatch({ type: "rep" })} aria-label={t("Count a repetition", "Compter une répétition")}>
+                    <Plus size={22} /> {t("Rep", "Rép.")}
                   </Button>
                 ) : (
                   <div />
                 )}
-                <Button variant="outline" size="lg" onClick={() => dispatch({ type: "skip" })} aria-label={t("End this exercise", "Terminer cet exercice")}>
-                  <SkipForward size={20} />
-                  <span className="hidden sm:inline">{t("Next", "Suivant")}</span>
+                <Button variant="outline" size="lg" className="px-3" onClick={() => dispatch({ type: "skip" })} aria-label={t("End this exercise", "Terminer cet exercice")}>
+                  <SkipForward size={19} /> {t("Next", "Suivant")}
                 </Button>
               </div>
-            </Card>
+            </div>
           )}
           <p className="mt-3 text-center text-xs text-muted">{t("Sharp, shooting or rising pain? Press Stop.", "Douleur vive, lancinante ou croissante ? Appuyez sur Arrêter.")}</p>
         </div>
