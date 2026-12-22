@@ -5,7 +5,7 @@ import { usePrefs } from "@/lib/prefs";
 import { useAlerts, useSymptoms } from "@/lib/hooks";
 import { getDB, upsertSymptom } from "@/lib/db";
 import { addDays, formatDate, startOfWeek, todayISO } from "@/lib/dates";
-import { FLARE_ADVICE, SEEK_ADVICE } from "@/lib/alerts";
+import { FLARE_ADVICE, INFECTION_ADVICE, SEEK_ADVICE, TENDON_ADVICE } from "@/lib/alerts";
 import { mean, round1 } from "@/lib/stats";
 import type { Level, SymptomLog } from "@/lib/types";
 import { AlertsPanel } from "@/components/shared";
@@ -26,6 +26,8 @@ const EMPTY = (date: string): SymptomLog => ({
   temperatureChange: false,
   numbness: false,
   weakness: false,
+  tendonSigns: false,
+  infectionSigns: false,
   tolerance: null,
   comments: "",
 });
@@ -74,7 +76,7 @@ export default function SymptomsPage() {
       }));
   }, [symptoms, from]);
 
-  const redFlag = form.numbness || form.weakness || form.colourChange || form.temperatureChange || (form.painAfter ?? 0) >= 9 || (form.painBefore ?? 0) >= 9 || form.swelling === 3;
+  const redFlag = form.numbness || form.weakness || form.colourChange || form.temperatureChange || (form.painAfter ?? 0) >= 9 || (form.painBefore ?? 0) >= 9 || (form.painMorning ?? 0) >= 9 || form.swelling === 3;
 
   return (
     <div>
@@ -90,7 +92,7 @@ export default function SymptomsPage() {
             <Card>
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <Field label={t("Date", "Date")}>
-                  <Input type="date" value={date} max={today} onChange={(e) => e.target.value && setDate(e.target.value)} className="w-48" />
+                  <Input type="date" value={date} max={today} onChange={(e) => e.target.value && e.target.value <= today && setDate(e.target.value)} className="w-48" />
                 </Field>
                 {form.sample && <SampleBadge />}
               </div>
@@ -133,7 +135,11 @@ export default function SymptomsPage() {
                 <Switch checked={form.temperatureChange} onChange={(v) => set("temperatureChange", v)} label={t("Hand temperature change", "Changement de température de la main")} description={t("noticeably warmer or colder than the other hand", "nettement plus chaude ou plus froide que l'autre main")} />
                 <Switch checked={form.numbness} onChange={(v) => set("numbness", v)} label={t("New numbness or tingling", "Nouvel engourdissement ou fourmillement")} />
                 <Switch checked={form.weakness} onChange={(v) => set("weakness", v)} label={t("New weakness", "Nouvelle faiblesse")} />
+                <Switch checked={!!form.tendonSigns} onChange={(v) => set("tendonSigns", v)} label={t("New thumb or finger problem", "Nouveau problème au pouce ou à un doigt")} description={t("new pain or crackling when it moves, or it suddenly will not bend or straighten", "nouvelle douleur ou craquements quand il bouge, ou il ne peut soudainement plus se plier ou se tendre")} />
+                <Switch checked={!!form.infectionSigns} onChange={(v) => set("infectionSigns", v)} label={t("Possible sign of infection", "Signe possible d'infection")} description={t("fever, spreading redness or heat, or a scar that leaks or reopens", "fièvre, rougeur ou chaleur qui s'étend, ou cicatrice qui coule ou se rouvre")} />
               </div>
+              {form.tendonSigns && <div className="mt-3 rounded-[var(--radius-sm)] bg-danger-soft p-3 text-sm">{tl(TENDON_ADVICE)}</div>}
+              {form.infectionSigns && <div className="mt-3 rounded-[var(--radius-sm)] bg-danger-soft p-3 text-sm">{tl(INFECTION_ADVICE)}</div>}
               {redFlag && (
                 <div className="mt-3 rounded-[var(--radius-sm)] bg-danger-soft p-3 text-sm">
                   <strong className="text-danger">{t("Please consider a medical assessment.", "Envisagez une consultation médicale.")}</strong> {tl(SEEK_ADVICE)}
@@ -156,7 +162,7 @@ export default function SymptomsPage() {
                 <Textarea value={form.comments} onChange={(e) => set("comments", e.target.value)} />
               </Field>
             </Card>
-            <Button size="lg" className="sticky bottom-20 w-full shadow-lg lg:bottom-4" onClick={save}>
+            <Button size="lg" className="sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+22px)] w-full" onClick={save}>
               <Save size={18} /> {t("Save", "Enregistrer")} — {formatDate(date, lang)}
             </Button>
           </div>
@@ -237,7 +243,7 @@ export default function SymptomsPage() {
                     <td className="px-2">
                       {s.fingerStiffness ?? "—"}/{s.wristStiffness ?? "—"}
                     </td>
-                    <td className="px-2 text-xs text-danger">{[s.colourChange && t("colour", "couleur"), s.temperatureChange && t("temp.", "temp."), s.numbness && t("numbness", "engourdissement"), s.weakness && t("weakness", "faiblesse")].filter(Boolean).join(", ")}</td>
+                    <td className="px-2 text-xs text-danger">{[s.colourChange && t("colour", "couleur"), s.temperatureChange && t("temp.", "temp."), s.numbness && t("numbness", "engourdissement"), s.weakness && t("weakness", "faiblesse"), s.tendonSigns && t("tendon?", "tendon ?"), s.infectionSigns && t("infection?", "infection ?")].filter(Boolean).join(", ")}</td>
                     <td className="text-right">
                       <Button size="icon" variant="ghost" aria-label={t("Delete", "Supprimer")} onClick={() => setConfirmDel(s)}>
                         <Trash2 size={16} />

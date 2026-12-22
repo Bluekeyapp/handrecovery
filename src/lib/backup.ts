@@ -63,7 +63,7 @@ export async function exportBackup(includeFiles: boolean, db: HandRecoveryDB = g
 export function validateBackup(x: unknown): x is BackupFile {
   if (!x || typeof x !== "object") return false;
   const b = x as BackupFile;
-  return b.format === BACKUP_FORMAT && typeof b.version === "number" && Array.isArray(b.kv) && typeof b.tables === "object";
+  return b.format === BACKUP_FORMAT && typeof b.version === "number" && Array.isArray(b.kv) && !!b.tables && typeof b.tables === "object";
 }
 
 /** Replace all local data with the backup content. */
@@ -103,10 +103,10 @@ export function toCSV(headers: string[], rows: unknown[][]): string {
 
 export function symptomsCSV(list: SymptomLog[]): string {
   return toCSV(
-    ["date", "pain_before", "pain_after", "pain_next_morning", "swelling_0_3", "finger_stiffness_0_3", "wrist_stiffness_0_3", "touch_sensitivity_0_3", "colour_change", "temperature_change", "numbness", "weakness", "tolerance", "comments", "sample"],
+    ["date", "pain_before", "pain_after", "pain_next_morning", "swelling_0_3", "finger_stiffness_0_3", "wrist_stiffness_0_3", "touch_sensitivity_0_3", "colour_change", "temperature_change", "numbness", "weakness", "tendon_signs", "infection_signs", "tolerance", "comments", "sample"],
     [...list]
       .sort((a, b) => a.date.localeCompare(b.date))
-      .map((s) => [s.date, s.painBefore, s.painAfter, s.painMorning, s.swelling, s.fingerStiffness, s.wristStiffness, s.touchSensitivity, s.colourChange, s.temperatureChange, s.numbness, s.weakness, s.tolerance, s.comments, s.sample ? "yes" : "no"]),
+      .map((s) => [s.date, s.painBefore, s.painAfter, s.painMorning, s.swelling, s.fingerStiffness, s.wristStiffness, s.touchSensitivity, s.colourChange, s.temperatureChange, s.numbness, s.weakness, s.tendonSigns ?? false, s.infectionSigns ?? false, s.tolerance, s.comments, s.sample ? "yes" : "no"]),
   );
 }
 
@@ -136,8 +136,9 @@ export function strengthCSV(list: StrengthLog[]): string {
   );
 }
 
+/** CSV files get a byte-order mark so Excel shows French accents correctly. */
 export function downloadText(filename: string, text: string, mime = "text/plain") {
-  downloadBlob(filename, new Blob([text], { type: `${mime};charset=utf-8` }));
+  downloadBlob(filename, new Blob([mime === "text/csv" ? "\uFEFF" + text : text], { type: `${mime};charset=utf-8` }));
 }
 
 export function downloadBlob(filename: string, blob: Blob) {

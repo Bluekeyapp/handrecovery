@@ -32,6 +32,12 @@ const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) /
 type Shape = { k: "cap"; a: Pt; b: Pt; w: number } | { k: "rect"; x: number; y: number; w: number; h: number; r: number; rot?: number; c?: Pt };
 
 /** Draws shapes as one outlined silhouette (outline pass, then fill pass). */
+/** Small bilingual caption inside a drawing. */
+function Tx({ en, fr }: { en: string; fr: string }) {
+  const { t } = usePrefs();
+  return <>{t(en, fr)}</>;
+}
+
 function Silhouette({ shapes, fill = "var(--accent-soft)", stroke = "var(--accent)", sw = 2.5, opacity = 1, dashed }: { shapes: Shape[]; fill?: string; stroke?: string; sw?: number; opacity?: number; dashed?: boolean }) {
   const tf = (s: Shape) => (s.k === "rect" && s.rot ? `rotate(${s.rot} ${s.c![0]} ${s.c![1]})` : undefined);
   if (dashed) {
@@ -97,7 +103,7 @@ function FingerSide({ p }: { p: P }) {
         <circle key={i} cx={j[0]} cy={j[1]} r={2.6} fill="var(--accent)" opacity={0.7} />
       ))}
       <text x={60} y={104} textAnchor="middle" fontSize={8} fill="var(--muted)">
-        ◀ palm
+        ◀ <Tx en="palm" fr="paume" />
       </text>
     </g>
   );
@@ -193,7 +199,7 @@ function WristSide({ p, dumbbell, palmUp }: { p: P; dumbbell?: boolean; palmUp?:
         </g>
       )}
       <text x={46} y={106} textAnchor="middle" fontSize={8} fill="var(--muted)">
-        {palmUp ? "palm ▲" : "palm ▼"}
+        <Tx en="palm" fr="paume" /> {palmUp ? "▲" : "▼"}
       </text>
     </g>
   );
@@ -217,7 +223,7 @@ function ForearmRotation({ p, weight }: { p: P; weight?: boolean }) {
       <path d="M 60 22 A 52 52 0 0 1 140 22" fill="none" stroke="var(--muted)" strokeWidth={1.5} markerEnd="url(#arrow)" markerStart="url(#arrowStart)" opacity={0.6} />
       <g fontSize={8} fill="var(--muted)">
         <rect x={10} y={122} width={10} height={3} fill="var(--chart-3)" />
-        <text x={24} y={126}>palm</text>
+        <text x={24} y={126}><Tx en="palm" fr="paume" /></text>
       </g>
     </g>
   );
@@ -236,7 +242,7 @@ const LBL = {
   hook: l("Hook fist", "Poing en crochet"),
   full: l("Full fist (as far as comfortable)", "Poing complet (jusqu'où c'est confortable)"),
   table: l("Tabletop", "Table"),
-  sfist: l("Straight fist", "Poing droit"),
+  sfist: l("Straight fist", "Poing à plat"),
   neutral: l("Neutral", "Neutre"),
 };
 
@@ -335,7 +341,7 @@ function Scene({ kind, p }: { kind: IllustrationKind; p: P }) {
       return (
         <g>
           <HandTop pose={{ dev: p.dev, spread: 0.1 }} />
-          <text x={170} y={60} fontSize={8} fill="var(--muted)" textAnchor="middle">thumb</text>
+          <text x={170} y={60} fontSize={8} fill="var(--muted)" textAnchor="middle"><Tx en="thumb" fr="pouce" /></text>
         </g>
       );
     case "dumbbell-deviation":
@@ -415,8 +421,8 @@ function Scene({ kind, p }: { kind: IllustrationKind; p: P }) {
           <g transform="translate(58 6) scale(0.9)">
             <HandTop pose={{ spread: 0.3 + p.s * 0.8, bend: [0, 0, 0, 0] }} mirror />
           </g>
-          <text x={52} y={138} fontSize={8} textAnchor="middle" fill="var(--muted)">L (hidden)</text>
-          <text x={150} y={138} fontSize={8} textAnchor="middle" fill="var(--muted)">R</text>
+          <text x={52} y={138} fontSize={8} textAnchor="middle" fill="var(--muted)"><Tx en="L (hidden)" fr="G (cachée)" /></text>
+          <text x={150} y={138} fontSize={8} textAnchor="middle" fill="var(--muted)"><Tx en="R" fr="D" /></text>
         </g>
       );
     case "functional":
@@ -564,8 +570,9 @@ export function HandIllustration({ kind, className, controls = false, size = "md
 
 /** Static hand used by the left/right recognition trainer. */
 export function LateralityHand({ right, palm, rotation }: { right: boolean; palm: boolean; rotation: number }) {
+  const { t } = usePrefs();
   return (
-    <svg viewBox="0 0 200 170" className="h-full w-full" role="img" aria-label="hand">
+    <svg viewBox="0 0 200 170" className="h-full w-full" role="img" aria-label={t("hand", "main")}>
       <g transform={`rotate(${rotation} 100 90)`}>
         <g transform="translate(0 10)">
           <HandTop pose={{ spread: 0.5, side: palm ? "palm" : "dorsal" }} mirror={right !== palm} />

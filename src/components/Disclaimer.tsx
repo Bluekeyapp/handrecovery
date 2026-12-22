@@ -19,12 +19,12 @@ const TEXT: Record<DisclaimerKind, { en: string; fr: string }> = {
     fr: "La rééducation du SDRC doit être progressive et individualisée. Ces techniques sont des options à discuter avec un thérapeute expérimenté dans le SDRC — elles ne sont pas prescrites automatiquement et ne garantissent pas la guérison.",
   },
   strength: {
-    en: "Movement clearance is not resistance clearance. Fracture healing has not been recorded as confirmed and resistance training has not been approved. Do not hold dumbbells with the injured hand until your surgeon explicitly allows it.",
-    fr: "L'autorisation de bouger n'est pas une autorisation de renforcement. La consolidation n'est pas enregistrée comme confirmée et le renforcement n'a pas été autorisé. Ne tenez pas d'haltères avec la main blessée tant que votre chirurgien ne l'a pas explicitement permis.",
+    en: "Movement clearance is not resistance clearance. Each strength exercise stays locked until your surgeon has confirmed fracture healing AND approved resistance, and you have recorded both. Do not hold dumbbells with the injured hand before that.",
+    fr: "L'autorisation de bouger n'est pas une autorisation de renforcement. Chaque exercice de renforcement reste verrouillé tant que votre chirurgien n'a pas confirmé la consolidation ET autorisé le renforcement, et que vous n'avez pas enregistré les deux. Ne tenez pas d'haltères avec la main blessée avant cela.",
   },
   symptoms: {
-    en: "Alerts describe changes in what you recorded — they are not a diagnosis. Sudden severe pain, rapid swelling, new numbness or weakness, or significant colour or temperature changes should prompt medical assessment.",
-    fr: "Les alertes décrivent des changements dans vos saisies — ce n'est pas un diagnostic. Une douleur intense soudaine, un gonflement rapide, un nouvel engourdissement ou une faiblesse, ou un changement important de couleur ou de température doivent amener à consulter.",
+    en: "Alerts describe changes in what you recorded — they are not a diagnosis. Sudden severe pain, rapid swelling, new numbness or weakness, significant colour or temperature changes, signs of infection, or a thumb or finger that suddenly stops bending or straightening should prompt medical assessment.",
+    fr: "Les alertes décrivent des changements dans vos saisies — ce n'est pas un diagnostic. Une douleur intense soudaine, un gonflement rapide, un nouvel engourdissement ou une faiblesse, un changement important de couleur ou de température, des signes d'infection, ou un pouce ou un doigt qui ne se plie ou ne se tend soudainement plus doivent amener à consulter.",
   },
   measurements: {
     en: "Self-measurements are estimates. Measurements from ordinary smartphone photos are not medically accurate. Clinician goniometer readings are the reference.",

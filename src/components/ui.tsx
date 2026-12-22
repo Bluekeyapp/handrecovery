@@ -179,7 +179,9 @@ export function NumberInput({ value, onChange, min, max, step, placeholder, clas
         const v = e.target.value;
         if (v === "") return onChange(null);
         const n = Number(v);
-        if (!Number.isNaN(n)) onChange(n);
+        // Ignore impossible values (e.g. 900° or a negative weight) instead of storing them.
+        if (Number.isNaN(n) || (max != null && n > max) || (min != null && min >= 0 && n < 0)) return;
+        onChange(n);
       }}
     />
   );
@@ -209,9 +211,9 @@ export function Switch({ checked, onChange, label, description, disabled }: { ch
   );
 }
 
-export function Segmented<T extends string | number>({ value, options, onChange, size = "md", ariaLabel }: { value: T | null; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; size?: "sm" | "md"; ariaLabel?: string }) {
+export function Segmented<T extends string | number>({ value, options, onChange, size = "md", ariaLabel, even }: { even?: boolean; value: T | null; options: { value: T; label: ReactNode }[]; onChange: (v: T) => void; size?: "sm" | "md"; ariaLabel?: string }) {
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className="flex flex-wrap gap-1 rounded-[var(--radius)] border border-border bg-surface p-1">
+    <div role="radiogroup" aria-label={ariaLabel} className={cn("gap-1 rounded-[var(--radius)] border border-border bg-surface p-1", even ? "grid grid-cols-4" : "flex flex-wrap")}>
       {options.map((o) => (
         <button
           key={String(o.value)}
@@ -220,7 +222,8 @@ export function Segmented<T extends string | number>({ value, options, onChange,
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "min-w-fit flex-1 rounded-full px-3.5 font-bold transition-colors",
+            "flex-1 rounded-full font-bold transition-colors",
+            even ? "min-w-0 px-0.5" : "min-w-fit px-3.5",
             size === "sm" ? "h-9 text-sm" : "h-10 text-[0.92rem]",
             value === o.value ? "bg-text text-on-text" : "text-muted hover:text-text",
           )}
@@ -278,6 +281,7 @@ export function LevelPicker({ value, onChange, ariaLabel }: { value: Level | nul
     <Segmented<Level>
       ariaLabel={ariaLabel}
       size="sm"
+      even
       value={value}
       onChange={(v) => onChange(v === value ? null : v)}
       options={([0, 1, 2, 3] as Level[]).map((v) => ({ value: v, label: levelLabel(v, t) }))}
@@ -396,7 +400,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+28px)] z-[60] flex flex-col items-center gap-2 px-4">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+12px)] z-[60] flex flex-col items-center gap-2 px-4">
         {msgs.map((m) => (
           <div key={m.id} className="animate-in rounded-full bg-text px-4 py-2.5 text-sm font-semibold text-on-text shadow-[var(--shadow-lg)]">
             {m.msg}

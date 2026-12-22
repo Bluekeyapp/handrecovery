@@ -168,6 +168,10 @@ export interface SymptomLog {
   temperatureChange: boolean;
   numbness: boolean;
   weakness: boolean;
+  /** thumb/finger crackling or new pain on movement, or sudden loss of bending/straightening (tendon near the plate) */
+  tendonSigns?: boolean;
+  /** fever, spreading redness/heat, or a leaking or reopening scar */
+  infectionSigns?: boolean;
   tolerance: "good" | "ok" | "poor" | null;
   comments: string;
   sample?: boolean;

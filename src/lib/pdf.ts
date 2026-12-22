@@ -3,7 +3,7 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { Report } from "./report";
-import { clearanceSummary } from "./report";
+import { clearanceSummary, fistLabel } from "./report";
 import { formatDate, listDays } from "./dates";
 import { getExercise } from "./exercises";
 
@@ -201,7 +201,7 @@ export function generateReportPDF(r: Report): jsPDF {
   if (r.measurementsInPeriod.length) {
     table(
       [T("Date", "Date"), T("By / method", "Par / méthode"), T("Fist", "Poing"), T("Tip–palm I/M/R/L (cm)", "Pulpe–paume I/M/A/A (cm)"), "Flex/Ext", "Rad/Uln", "Pro/Sup"],
-      r.measurementsInPeriod.map((m) => [m.date + (m.sample ? " *" : ""), `${m.measuredBy}/${m.method}`, m.fist, [m.tipToPalm.index, m.tipToPalm.middle, m.tipToPalm.ring, m.tipToPalm.little].map((v) => v ?? "–").join("/"), `${m.wristFlexion ?? "–"}/${m.wristExtension ?? "–"}`, `${m.radialDeviation ?? "–"}/${m.ulnarDeviation ?? "–"}`, `${m.pronation ?? "–"}/${m.supination ?? "–"}`]),
+      r.measurementsInPeriod.map((m) => [m.date + (m.sample ? " *" : ""), `${m.measuredBy === "clinician" ? T("clinician", "clinicien") : T("self", "moi")} / ${m.method === "goniometer" ? T("goniometer", "goniomètre") : m.method === "photo" ? "photo" : T("estimate", "estimation")}`, fistLabel(m.fist, r.input.lang), [m.tipToPalm.index, m.tipToPalm.middle, m.tipToPalm.ring, m.tipToPalm.little].map((v) => v ?? "–").join("/"), `${m.wristFlexion ?? "–"}/${m.wristExtension ?? "–"}`, `${m.radialDeviation ?? "–"}/${m.ulnarDeviation ?? "–"}`, `${m.pronation ?? "–"}/${m.supination ?? "–"}`]),
     );
   }
 

@@ -98,7 +98,7 @@ export default function StrengthPage() {
             </table>
           </div>
           <div className="mt-3 space-y-2">
-            {ownedDumbbells
+            {[...ownedDumbbells]
               .sort((a, b) => a - b)
               .slice(0, -1)
               .map((w) => (
@@ -257,7 +257,7 @@ function StrengthLogModal({ onClose, equipment }: { onClose: () => void; equipme
   // The clearance may load after the first render: fall back to the first permitted exercise.
   const exerciseId = unlocked.some((e) => e.id === l.exerciseId) ? l.exerciseId : (unlocked[0]?.id ?? "");
   const ex = getExercise(exerciseId);
-  const check = ex ? canLogStrength(ex, l.loadKg, clearance) : { ok: false, reasons: [{ en: "No resistance exercise is permitted.", fr: "Aucun exercice de renforcement n'est autorisé." }] };
+  const check = ex ? canLogStrength(ex, Math.max(l.loadKg, equipment.find((q) => q.id === l.equipmentId)?.weightKg ?? 0), clearance) : { ok: false, reasons: [{ en: "No resistance exercise is permitted.", fr: "Aucun exercice de renforcement n'est autorisé." }] };
   return (
     <Modal
       open

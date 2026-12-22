@@ -6,7 +6,7 @@ import { usePrefs } from "@/lib/prefs";
 import { useMeasurements } from "@/lib/hooks";
 import { getDB } from "@/lib/db";
 import { formatDate, todayISO } from "@/lib/dates";
-import { avgTipToPalm, compareMeasurements } from "@/lib/stats";
+import { avgTipToPalm, compareMeasurements, fingersMeasured } from "@/lib/stats";
 import type { Level, MediaItem, Measurement } from "@/lib/types";
 import { Disclaimer } from "@/components/Disclaimer";
 import { TrendChart } from "@/components/charts";
@@ -32,6 +32,9 @@ const blank = (): Measurement => ({
   method: "estimate",
   notes: "",
 });
+
+/** An entry with nothing measured would only add an empty point to the history. */
+const hasValues = (m: Measurement) => fingersMeasured(m) || [m.individualFingerMovement, m.fingerStiffness, m.wristFlexion, m.wristExtension, m.radialDeviation, m.ulnarDeviation, m.pronation, m.supination].some((v) => v != null) || !!m.notes.trim();
 
 export default function MobilityPage() {
   const { t, tl, lang } = usePrefs();
@@ -172,7 +175,7 @@ export default function MobilityPage() {
                   <span className="text-muted">{t("Tip–palm", "Pulpe–paume")}:</span> {FINGERS.map((f) => m.tipToPalm[f] ?? "–").join(" / ")} cm
                 </div>
                 <div>
-                  <span className="text-muted">{t("Thumb reach", "Opposition")}:</span> {FINGERS.filter((f) => m.thumbOpposition[f]).length}/4
+                  <span className="text-muted">{t("Thumb reach", "Opposition")}:</span> {fingersMeasured(m) ? `${FINGERS.filter((f) => m.thumbOpposition[f]).length}/4` : "—"}
                 </div>
                 <div>
                   <span className="text-muted">{t("Flex/Ext", "Flex/Ext")}:</span> {m.wristFlexion ?? "–"}° / {m.wristExtension ?? "–"}°
@@ -204,7 +207,7 @@ export default function MobilityPage() {
               <Button variant="outline" onClick={() => setEditing(null)}>
                 {t("Cancel", "Annuler")}
               </Button>
-              <Button onClick={() => save(editing)}>{t("Save", "Enregistrer")}</Button>
+              <Button disabled={!hasValues(editing)} onClick={() => save(editing)}>{t("Save", "Enregistrer")}</Button>
             </>
           }
         >
@@ -227,7 +230,7 @@ function MeasurementForm({ m, onChange, fingerName }: { m: Measurement; onChange
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field label={t("Date", "Date")}>
-          <Input type="date" value={m.date} max={todayISO()} onChange={(e) => set("date", e.target.value)} />
+          <Input type="date" value={m.date} max={todayISO()} onChange={(e) => e.target.value && e.target.value <= todayISO() && set("date", e.target.value)} />
         </Field>
         <Field label={t("Measured by", "Mesuré par")}>
           <Segmented size="sm" value={m.measuredBy} onChange={(v) => set("measuredBy", v)} options={[{ value: "self", label: t("Me", "Moi") }, { value: "clinician", label: t("Clinician", "Clinicien") }]} />
@@ -358,9 +361,9 @@ function PhotoLog() {
           <Field label={t("Date", "Date")}>
             <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </Field>
-          <label className="inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-[var(--radius-sm)] bg-accent px-4 font-medium text-accent-text">
+          <label className="press inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-full bg-text px-5 font-semibold text-on-text">
             <Camera size={18} /> {t("Add photo/video", "Ajouter")}
-            <input type="file" accept="image/*,video/*" capture="environment" multiple className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
+            <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
           </label>
         </div>
       </Card>

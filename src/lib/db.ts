@@ -19,6 +19,7 @@ import type {
   StrengthLog,
   SymptomLog,
 } from "./types";
+import { todayISO } from "./dates";
 import { DEFAULT_CLEARANCE, DEFAULT_EQUIPMENT, DEFAULT_PHASE, DEFAULT_PROFILE, DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultProfile, defaultQuestions } from "./defaults";
 
 export interface KVRow {
@@ -121,7 +122,7 @@ export async function ensureInitialised(lang: "en" | "fr", db = getDB()): Promis
       { key: "profile", value: defaultProfile(lang) },
       { key: "clearance", value: { ...DEFAULT_CLEARANCE, updatedAt: now } },
       { key: "routine", value: { ...DEFAULT_ROUTINE, updatedAt: now } },
-      { key: "phase", value: { ...DEFAULT_PHASE, history: DEFAULT_PHASE.history.map((h) => ({ ...h, date: now.slice(0, 10) })) } },
+      { key: "phase", value: { ...DEFAULT_PHASE, history: DEFAULT_PHASE.history.map((h) => ({ ...h, date: todayISO() })) } },
       { key: "reminders", value: DEFAULT_REMINDERS },
       { key: "meta", value: { ...KV_DEFAULTS.meta, initialisedAt: now } },
     ]);
@@ -133,7 +134,8 @@ export async function ensureInitialised(lang: "en" | "fr", db = getDB()): Promis
 /** Upsert the symptom log for a date (one log per day), merging fields. */
 export async function upsertSymptom(date: string, patch: Partial<SymptomLog>, db = getDB()): Promise<number> {
   const existing = await db.symptoms.where("date").equals(date).first();
-  const base: SymptomLog = existing ?? {
+  // A real entry on a sample day starts from blank: made-up sample values must not become real ones.
+  const base: SymptomLog = (existing?.sample && !patch.sample ? undefined : existing) ?? {
     date,
     painBefore: null,
     painAfter: null,
@@ -146,12 +148,12 @@ export async function upsertSymptom(date: string, patch: Partial<SymptomLog>, db
     temperatureChange: false,
     numbness: false,
     weakness: false,
+    tendonSigns: false,
+    infectionSigns: false,
     tolerance: null,
     comments: "",
   };
   const next: SymptomLog = { ...base, ...patch, date, updatedAt: new Date().toISOString() };
-  // A real entry on a sample day turns the record into a real one.
-  if (existing?.sample && !patch.sample) delete next.sample;
   if (existing?.id != null) {
     await db.symptoms.put({ ...next, id: existing.id });
     return existing.id;

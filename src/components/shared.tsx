@@ -20,7 +20,11 @@ export function AlertsPanel({ alerts, compact }: { alerts: Alert[]; compact?: bo
     <div className="space-y-2">
       {urgent.length > 0 && (
         <Notice tone="danger" icon={<OctagonAlert size={20} className="text-danger" />} title={urgent.map((a) => tl(a.title)).join(" · ")}>
-          {tl(urgent[0].body)}
+          {[...new Map(urgent.map((a) => [a.body.en, a.body])).values()].map((b) => (
+            <p key={b.en} className="mt-1 first:mt-0">
+              {tl(b)}
+            </p>
+          ))}
         </Notice>
       )}
       {caution.length > 0 && (
@@ -29,8 +33,8 @@ export function AlertsPanel({ alerts, compact }: { alerts: Alert[]; compact?: bo
           icon={<AlertTriangle size={20} className="text-warn" />}
           title={caution.map((a) => tl(a.title)).join(" · ")}
           action={
-            !compact && (
-              <Link href="/routine/" className="text-sm font-semibold text-warn underline underline-offset-2">
+            !compact && !urgent.length && (
+              <Link href="/session/" className="text-sm font-semibold text-warn underline underline-offset-2">
                 {t("Start a reduced session", "Faire une séance allégée")}
               </Link>
             )
@@ -139,6 +143,12 @@ export function PhaseCard({ alerts }: { alerts: Alert[] }) {
           {t("Set on", "Définie le")} {formatDate(last.date, lang)} · {last.changedBy === "clinician" ? t("by clinician", "par le clinicien") : t("by you", "par vous")}
           {last.reason ? ` — ${last.reason === "Initial setup — gentle unweighted mobility" ? t("Initial setup — gentle unweighted mobility", "Configuration initiale — mobilité douce sans charge") : last.reason}` : ""}
         </div>
+      )}
+
+      {def.requiresResistance && !resistanceCleared(c) && (
+        <Notice tone="danger" className="mt-3" title={t("Phase and clearance no longer match", "Phase et autorisations ne correspondent plus")}>
+          {t("This phase includes strength work, but resistance is not currently cleared. Strength exercises are locked. Go back to phase 1 or 2 until your surgeon clears it.", "Cette phase comprend du renforcement, mais il n'est pas autorisé actuellement. Les exercices de renforcement sont verrouillés. Revenez en phase 1 ou 2 jusqu'à l'accord de votre chirurgien.")}
+        </Notice>
       )}
 
       <Modal

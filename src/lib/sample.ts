@@ -50,6 +50,8 @@ export function buildSampleData(today: string, days = 35, lang: "en" | "fr" = "f
         temperatureChange: false,
         numbness: false,
         weakness: false,
+        tendonSigns: false,
+        infectionSigns: false,
         tolerance: flare ? "ok" : r() < 0.8 ? "good" : "ok",
         comments: flare ? (lang === "fr" ? "Exemple : un peu plus gonflé après une journée chargée." : "Sample: a bit more swollen after a busy day.") : "",
         sample: true,

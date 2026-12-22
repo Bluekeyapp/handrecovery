@@ -6,8 +6,8 @@ const l = (en: string, fr: string): L => ({ en, fr });
 // Shared wording
 // ---------------------------------------------------------------------------
 const STOP_STANDARD = l(
-  "Stop and rest if you feel sharp, shooting or rising pain, new numbness or tingling, or if the hand changes colour or temperature. Mild stretching discomfort that settles quickly after the exercise is usually what therapists describe as acceptable — follow your own therapist's guidance.",
-  "Arrêtez et reposez-vous en cas de douleur vive, lancinante ou croissante, de nouvel engourdissement ou fourmillement, ou si la main change de couleur ou de température. Une légère gêne d'étirement qui disparaît vite après l'exercice est généralement jugée acceptable par les thérapeutes — suivez les consignes de votre propre thérapeute.",
+  "Stop and rest if you feel sharp, shooting or rising pain, new numbness or tingling, or if the hand changes colour or temperature. Stop and contact your surgeon if the thumb or a finger crackles painfully or suddenly will not bend or straighten. A mild, bearable increase in discomfort that settles within a few hours is usually considered acceptable — follow your own therapist's guidance.",
+  "Arrêtez et reposez-vous en cas de douleur vive, lancinante ou croissante, de nouvel engourdissement ou fourmillement, ou si la main change de couleur ou de température. Arrêtez et contactez votre chirurgien si le pouce ou un doigt craque douloureusement ou ne peut soudainement plus se plier ou se tendre. Une gêne légère et supportable qui disparaît en quelques heures est généralement jugée acceptable — suivez les consignes de votre propre thérapeute.",
 );
 const START_SEATED = l(
   "Sit comfortably with your forearm supported on a table or cushion. Shoulders relaxed, breathing slow.",
@@ -91,7 +91,7 @@ const FINGER: ExerciseDef[] = [
       l("Hook fist: bend the middle and end finger joints, keep the big knuckles straight.", "Poing en crochet : pliez les articulations du milieu et du bout, gardez les grosses articulations droites."),
       l("Full fist: curl all joints into a fist, only as far as is comfortable.", "Poing complet : enroulez toutes les articulations, seulement jusqu'où c'est confortable."),
       l("Tabletop: bend only at the big knuckles, fingers straight like a table.", "Table : pliez uniquement les grosses articulations, doigts tendus comme une table."),
-      l("Straight fist: bend the big and middle knuckles, keep fingertips straight.", "Poing droit : pliez les grosses articulations et celles du milieu, bouts des doigts tendus."),
+      l("Straight fist: bend the big and middle knuckles, keep fingertips straight.", "Poing à plat : pliez les grosses articulations et celles du milieu, bouts des doigts tendus."),
       l("Return to the straight hand. That is one sequence.", "Revenez à la main tendue. C'est une séquence."),
     ],
     repDurationSec: 20,
@@ -139,7 +139,7 @@ const FINGER: ExerciseDef[] = [
       l("Start with the fingers straight.", "Commencez doigts tendus."),
       l("Bend only at the big knuckles so the fingers point forward like a tabletop.", "Pliez uniquement les grosses articulations, les doigts pointent vers l'avant comme une table."),
       l("Keep the middle and end joints straight. Hold a few seconds.", "Gardez les articulations du milieu et du bout tendues. Tenez quelques secondes."),
-      l("Return slowly to straight.", "Revenez lentement à la position droite."),
+      l("Return slowly to straight.", "Redressez lentement les doigts."),
     ],
     repDurationSec: 8,
     difficulty: 1,
@@ -153,13 +153,13 @@ const FINGER: ExerciseDef[] = [
   }),
   finger({
     id: "straight-fist",
-    name: l("Straight fist", "Poing droit"),
+    name: l("Straight fist", "Poing à plat"),
     area: l("Fingers – big and middle knuckles", "Doigts – articulations de base et du milieu"),
     objective: l("Glide the superficial flexor tendon by bending the base and middle joints.", "Faire glisser le tendon fléchisseur superficiel en pliant les articulations de base et du milieu."),
     steps: [
       l("Start with the fingers straight.", "Commencez doigts tendus."),
       l("Bend the big and middle knuckles, keeping the fingertips straight.", "Pliez les articulations de base et du milieu en gardant le bout des doigts tendu."),
-      l("Aim the fingertips toward the base of the palm, only as far as comfortable.", "Dirigez le bout des doigts vers la base de la paume, seulement jusqu'où c'est confortable."),
+      l("Aim the finger pads toward the base of the palm, only as far as comfortable.", "Dirigez le bout des doigts vers la base de la paume, seulement jusqu'où c'est confortable."),
       l("Hold, then straighten slowly.", "Tenez, puis redressez lentement."),
     ],
     repDurationSec: 8,
@@ -611,7 +611,7 @@ const STRENGTH: ExerciseDef[] = [
     usesDumbbell: true,
     restrictions: STR_RESTR,
     mistakes: [M_FAST, l("Swinging the arm.", "Balancer le bras.")],
-    start: START_SEATED,
+    start: l("Stand or sit upright with your arm relaxed by your side, thumb pointing forward.", "Debout ou assis droit, bras relâché le long du corps, pouce vers l'avant."),
     stop: STOP_STANDARD,
     illustration: "dumbbell-deviation",
   }),
@@ -702,7 +702,7 @@ const STRENGTH: ExerciseDef[] = [
     usesDumbbell: true,
     restrictions: STR_RESTR,
     mistakes: [M_FAST, l("Holding the weight at the far end (adds leverage).", "Tenir le poids par l'extrémité éloignée (augmente le bras de levier).")],
-    start: START_SEATED,
+    start: l("Sit upright, elbow at your side and bent to 90°.", "Asseyez-vous droit, coude contre le corps et plié à 90°."),
     stop: STOP_STANDARD,
     illustration: "forearm-rotation-weight",
   }),

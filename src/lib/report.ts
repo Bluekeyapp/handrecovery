@@ -3,7 +3,7 @@
 
 import type { Clearance, Measurement, PhaseState, Profile, Question, Routine, SessionLog, StrengthLog, SymptomLog } from "./types";
 import { addDays, daysBetween } from "./dates";
-import { compareMeasurements, discomfortByExercise, periodStats, type MetricChange, type PeriodStats } from "./stats";
+import { compareMeasurements, discomfortByExercise, fingersMeasured, periodStats, type MetricChange, type PeriodStats } from "./stats";
 import { getExercise } from "./exercises";
 import { PHASES, fractureStatus } from "./safety";
 
@@ -40,6 +40,11 @@ export interface Report {
   strengthInPeriod: StrengthLog[];
 }
 
+export function fistLabel(f: Measurement["fist"], lang: "en" | "fr"): string {
+  if (f == null) return "—";
+  return { full: { en: "full", fr: "complet" }, partial: { en: "partial", fr: "partiel" }, unable: { en: "not possible", fr: "impossible" } }[f][lang];
+}
+
 export function buildReport(input: ReportInput): Report {
   const { from, to, includeSample, lang } = input;
   const T = (en: string, fr: string) => (lang === "fr" ? fr : en);
@@ -74,6 +79,8 @@ export function buildReport(input: ReportInput): Report {
         s.temperatureChange && T("temperature change", "changement de température"),
         s.numbness && T("numbness/tingling", "engourdissement/fourmillements"),
         s.weakness && T("weakness", "faiblesse"),
+        s.tendonSigns && T("possible tendon sign (thumb/finger)", "signe possible d'un tendon (pouce/doigt)"),
+        s.infectionSigns && T("possible sign of infection", "signe possible d'infection"),
         Math.max(s.painBefore ?? 0, s.painAfter ?? 0, s.painMorning ?? 0) >= 8 && T("pain 8/10 or more", "douleur 8/10 ou plus"),
         s.swelling === 3 && T("severe swelling", "gonflement sévère"),
       ].filter(Boolean) as string[],
@@ -114,11 +121,11 @@ export function buildReport(input: ReportInput): Report {
   if (redFlagDays.length) obs.push(T(`Changes flagged for medical attention were recorded on ${redFlagDays.length} day(s) — see below.`, `Des changements à signaler au médecin ont été notés ${redFlagDays.length} jour(s) — voir ci-dessous.`));
 
   const functional: string[] = [];
-  const ms = [...measurements.filter((m) => m.date <= to)].sort((a, b) => a.date.localeCompare(b.date));
+  const ms = [...measurements.filter((m) => m.date <= to && fingersMeasured(m))].sort((a, b) => a.date.localeCompare(b.date));
   if (ms.length >= 2) {
     const a = ms[0];
     const z = ms[ms.length - 1];
-    if (a.fist !== z.fist && z.fist) functional.push(T(`Fist: ${a.fist ?? "—"} → ${z.fist}.`, `Poing : ${a.fist ?? "—"} → ${z.fist}.`));
+    if (a.fist !== z.fist && z.fist) functional.push(T(`Fist: ${fistLabel(a.fist, "en")} → ${fistLabel(z.fist, "en")}.`, `Poing : ${fistLabel(a.fist, "fr")} → ${fistLabel(z.fist, "fr")}.`));
     const reachA = Object.values(a.thumbOpposition).filter(Boolean).length;
     const reachZ = Object.values(z.thumbOpposition).filter(Boolean).length;
     if (reachA !== reachZ) functional.push(T(`Thumb reaches ${reachZ}/4 fingertips (was ${reachA}/4).`, `Le pouce atteint ${reachZ}/4 doigts (contre ${reachA}/4).`));

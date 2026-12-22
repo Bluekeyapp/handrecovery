@@ -15,7 +15,13 @@ interface Trial {
 }
 function makeTrials(): Trial[] {
   const rots = [0, 30, 60, 90, 135, 180, 225, 270, 315, -30, -60];
-  return Array.from({ length: TOTAL }, () => ({ right: Math.random() < 0.5, palm: Math.random() < 0.5, rotation: rots[Math.floor(Math.random() * rots.length)] }));
+  // Equal numbers of left/right and back/palm views, in random order.
+  const kinds = Array.from({ length: TOTAL }, (_, k) => ({ right: k % 2 === 0, palm: k % 4 < 2 }));
+  for (let a = kinds.length - 1; a > 0; a--) {
+    const b = Math.floor(Math.random() * (a + 1));
+    [kinds[a], kinds[b]] = [kinds[b], kinds[a]];
+  }
+  return kinds.map((k) => ({ ...k, rotation: rots[Math.floor(Math.random() * rots.length)] }));
 }
 
 export function LateralityTrainer({ onClose }: { onClose: () => void }) {
@@ -32,18 +38,22 @@ export function LateralityTrainer({ onClose }: { onClose: () => void }) {
   }, [i]);
 
   const answer = (right: boolean) => {
+    if (flash !== null) return; // still showing the result of this hand
     const tr = trials[i];
     const ok = tr.right === right;
     const next = [...results, { ok, ms: performance.now() - shownAt.current }];
     setResults(next);
     setFlash(ok);
-    setTimeout(() => setFlash(null), 250);
+    // Show the result on the hand that was answered, then move on.
+    setTimeout(() => {
+      setFlash(null);
+      setI(i + 1);
+    }, 600);
     if (i + 1 >= TOTAL) {
       const correct = next.filter((r) => r.ok).length;
       const avgMs = Math.round(next.reduce((a, b) => a + b.ms, 0) / next.length);
       getDB().laterality.add({ date: todayISO(), total: TOTAL, correct, avgMs });
-      setI(TOTAL);
-    } else setI(i + 1);
+    }
   };
 
   const done = i >= TOTAL;
@@ -82,7 +92,10 @@ export function LateralityTrainer({ onClose }: { onClose: () => void }) {
           <div className={`mx-auto h-64 w-64 rounded-[var(--radius)] bg-surface-2 p-2 transition-colors ${flash === true ? "ring-4 ring-ok/50" : flash === false ? "ring-4 ring-danger/50" : ""}`}>
             <LateralityHand {...trials[i]} />
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3">
+          <div aria-live="polite" className={`mt-2 h-6 text-center text-sm font-bold ${flash ? "text-ok" : "text-danger"}`}>
+            {flash === null ? "" : `${flash ? t("Correct", "Correct") : t("Not quite", "Raté")} : ${trials[i].right ? t("right hand", "main droite") : t("left hand", "main gauche")}`}
+          </div>
+          <div className="mt-2 grid grid-cols-2 gap-3">
             <Button size="lg" variant="outline" onClick={() => answer(false)}>
               {t("Left", "Gauche")}
             </Button>

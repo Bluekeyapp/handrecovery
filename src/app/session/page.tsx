@@ -221,13 +221,17 @@ export default function SessionPage() {
     setStoppedEarly(true);
     setStage("post");
   };
+  const saving = useRef(false);
   const saveSession = async () => {
+    if (saving.current) return; // a double tap must not save the session twice
+    saving.current = true;
     const endedAt = new Date().toISOString();
     await getDB().sessions.add({ date: today, startedAt: startedAt.current, endedAt, slot: effSlot, items: s.logs, painBefore, painAfter, reducedLoad: reduceLoad, stoppedEarly, stopReason, notes });
     const existing = await getDB().symptoms.where("date").equals(today).first();
     const patch: Record<string, unknown> = {};
     if (painBefore != null && (existing?.painBefore == null || existing.sample)) patch.painBefore = painBefore;
-    if (painAfter != null) patch.painAfter = painAfter;
+    // Several sessions share one daily entry: keep the highest pain so a bad session is not hidden by a later calm one.
+    if (painAfter != null) patch.painAfter = existing?.painAfter != null && !existing.sample ? Math.max(existing.painAfter, painAfter) : painAfter;
     if (Object.keys(patch).length) await upsertSymptom(today, patch);
     setStage("saved");
   };
@@ -475,7 +479,7 @@ export default function SessionPage() {
     const mins = Math.max(1, Math.round((Date.now() - new Date(startedAt.current).getTime()) / 60000));
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{stoppedEarly ? t("Session stopped", "Séance arrêtée") : t("Session complete", "Séance terminée")}</h1>
+        <h1 className="text-[1.9rem] leading-tight font-bold">{stoppedEarly ? t("Session stopped", "Séance arrêtée") : t("Session complete", "Séance terminée")}</h1>
         <Card>
           <div className="grid grid-cols-3 gap-3 text-center">
             <div>
@@ -534,7 +538,7 @@ export default function SessionPage() {
   return (
     <div className="flex min-h-[70dvh] flex-col items-center justify-center text-center">
       <Hand size={44} className="text-accent" />
-      <h1 className="mt-3 text-2xl font-semibold tracking-tight">{t("Saved", "Enregistré")}</h1>
+      <h1 className="mt-3 text-[1.9rem] leading-tight font-bold">{t("Saved", "Enregistré")}</h1>
       <p className="mt-1 max-w-sm text-sm text-muted">
         {stopReason === "pain" || stopReason === "swelling" || (painAfter ?? 0) >= 6
           ? t("Rest your hand now. If pain or swelling does not settle, or you notice anything unusual, contact your physiotherapist or doctor. Consider a lighter dose next time.", "Reposez votre main. Si la douleur ou le gonflement ne se calme pas, ou si vous remarquez quelque chose d'inhabituel, contactez votre kinésithérapeute ou votre médecin. Envisagez une dose plus légère la prochaine fois.")

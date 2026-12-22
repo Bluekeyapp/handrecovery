@@ -126,28 +126,34 @@ const localDT = (date: string, time: string) => `${date.replace(/-/g, "")}T${tim
 
 export function buildICS(r: Reminders, routine: Routine, appointments: Appointment[], t: (en: string, fr: string) => string): string {
   const today = todayISO();
+  // A repeating event must start on one of its own days, or calendars add a stray one today.
+  const firstOn = (weekdays: number[]) => {
+    for (let i = 0; i < 7; i++) if (weekdays.includes(parseISODate(addDays(today, i)).getDay())) return addDays(today, i);
+    return today;
+  };
+  const start = firstOn(routine.days);
   const days = routine.days.map((d) => DAY[d]).join(",");
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HandRecovery//Reminders//EN", "CALSCALE:GREGORIAN"];
-  const ev = (uid: string, start: string, summary: string, desc: string, rrule?: string, durMin = 20) => {
+  const ev = (uid: string, start: string, summary: string, desc: string, rrule?: string, durMin = 20, trigger = "PT0M") => {
     lines.push("BEGIN:VEVENT", `UID:${uid}@handrecovery.local`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${start}`, `DURATION:PT${durMin}M`, `SUMMARY:${icsEsc(summary)}`, `DESCRIPTION:${icsEsc(desc)}`);
     if (rrule) lines.push(`RRULE:${rrule}`);
-    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsEsc(summary)}`, "TRIGGER:PT0M", "END:VALARM", "END:VEVENT");
+    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsEsc(summary)}`, `TRIGGER:${trigger}`, "END:VALARM", "END:VEVENT");
   };
   const desc = t("Gentle, within a comfortable range. Reduce or skip if in a flare.", "En douceur, dans une amplitude confortable. Allégez ou sautez en cas de poussée.");
   if (days) {
-    if (r.morning.enabled) ev("morning", localDT(today, r.morning.time), t("HandRecovery – morning mobility", "HandRecovery – mobilité du matin"), desc, `FREQ=WEEKLY;BYDAY=${days}`);
-    if (r.afternoon.enabled) ev("afternoon", localDT(today, r.afternoon.time), t("HandRecovery – afternoon rehabilitation", "HandRecovery – rééducation de l'après-midi"), desc, `FREQ=WEEKLY;BYDAY=${days}`);
-    if (r.evening.enabled) ev("evening", localDT(today, r.evening.time), t("HandRecovery – evening rehabilitation", "HandRecovery – rééducation du soir"), desc, `FREQ=WEEKLY;BYDAY=${days}`);
+    if (r.morning.enabled) ev("morning", localDT(start, r.morning.time), t("HandRecovery – morning mobility", "HandRecovery – mobilité du matin"), desc, `FREQ=WEEKLY;BYDAY=${days}`);
+    if (r.afternoon.enabled) ev("afternoon", localDT(start, r.afternoon.time), t("HandRecovery – afternoon rehabilitation", "HandRecovery – rééducation de l'après-midi"), desc, `FREQ=WEEKLY;BYDAY=${days}`);
+    if (r.evening.enabled) ev("evening", localDT(start, r.evening.time), t("HandRecovery – evening rehabilitation", "HandRecovery – rééducation du soir"), desc, `FREQ=WEEKLY;BYDAY=${days}`);
   }
   if (r.weeklyMeasurement.enabled) {
-    ev("weekly", localDT(today, r.weeklyMeasurement.time), t("HandRecovery – weekly measurements", "HandRecovery – mesures hebdomadaires"), t("Record finger and wrist mobility.", "Notez la mobilité des doigts et du poignet."), `FREQ=WEEKLY;BYDAY=${DAY[r.weeklyMeasurement.weekday]}`, 10);
+    ev("weekly", localDT(firstOn([r.weeklyMeasurement.weekday]), r.weeklyMeasurement.time), t("HandRecovery – weekly measurements", "HandRecovery – mesures hebdomadaires"), t("Record finger and wrist mobility.", "Notez la mobilité des doigts et du poignet."), `FREQ=WEEKLY;BYDAY=${DAY[r.weeklyMeasurement.weekday]}`, 10);
   }
   if (r.assessment.enabled) {
     ev("assessment", localDT(today, r.assessment.time), t("HandRecovery – progress assessment", "HandRecovery – bilan de progression"), "", `FREQ=DAILY;INTERVAL=${r.assessment.everyDays}`, 15);
   }
   for (const a of appointments) {
     if (!a.date || a.date < today) continue;
-    ev(`appt-${a.id}`, localDT(a.date, a.time || "09:00"), `${a.kind || t("Appointment", "Rendez-vous")} – ${a.clinician}`.trim(), `${a.location}\n${a.notes}`, undefined, 60);
+    ev(`appt-${a.id}`, localDT(a.date, a.time || "09:00"), `${a.kind || t("Appointment", "Rendez-vous")} – ${a.clinician}`.trim(), `${a.location}\n${a.notes}`, undefined, 60, r.appointments.enabled ? `-PT${r.appointments.hoursBefore}H` : "PT0M");
   }
   lines.push("END:VCALENDAR");
   return lines.join("\r\n");

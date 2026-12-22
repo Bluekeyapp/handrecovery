@@ -7,14 +7,25 @@ import { addDays } from "./dates";
 const l = (en: string, fr: string): L => ({ en, fr });
 
 const REDUCE = l(
-  "Consider reducing today's workload: fewer repetitions, a smaller and gentler range, more rest between movements. Do not push through pain. If symptoms do not settle, contact your physiotherapist or doctor.",
-  "Envisagez d'alléger la charge du jour : moins de répétitions, une amplitude plus petite et plus douce, plus de repos entre les mouvements. Ne forcez pas malgré la douleur. Si les symptômes ne se calment pas, contactez votre kinésithérapeute ou votre médecin.",
+  "Consider reducing today's workload: fewer repetitions, a smaller and gentler range, more rest between movements. Do not push through pain, but avoid keeping the hand completely still for long: gentle, comfortable movement is usually still encouraged with CRPS. If symptoms do not settle, contact your physiotherapist or doctor.",
+  "Envisagez d'alléger la charge du jour : moins de répétitions, une amplitude plus petite et plus douce, plus de repos entre les mouvements. Ne forcez pas malgré la douleur, mais évitez aussi d'immobiliser complètement la main longtemps : avec un SDRC, un mouvement doux et confortable reste généralement encouragé. Si les symptômes ne se calment pas, contactez votre kinésithérapeute ou votre médecin.",
 );
 const SEEK = l(
   "Sudden severe pain, rapid swelling, new numbness or weakness, or significant changes in hand colour or temperature should prompt a medical assessment. Contact your surgeon or doctor promptly; in an emergency, call emergency services.",
   "Une douleur intense soudaine, un gonflement rapide, un nouvel engourdissement ou une faiblesse, ou un changement important de couleur ou de température de la main doivent amener à consulter. Contactez rapidement votre chirurgien ou médecin ; en cas d'urgence, appelez les secours.",
 );
 
+const TENDON = l(
+  "Pause finger and thumb exercises and contact your surgeon promptly. With a wrist plate, a tendon can become irritated or tear, even months or years after surgery. New pain or crackling when the thumb or a finger moves can come before a tear; suddenly being unable to bend or straighten the tip can mean one has happened.",
+  "Suspendez les exercices des doigts et du pouce et contactez rapidement votre chirurgien. Avec une plaque au poignet, un tendon peut s'irriter ou se rompre, même des mois ou des années après l'opération. Une nouvelle douleur ou des craquements quand le pouce ou un doigt bouge peuvent précéder une rupture ; ne plus pouvoir soudainement plier ou tendre le bout peut indiquer qu'elle a eu lieu.",
+);
+const INFECTION = l(
+  "Fever, spreading redness or heat, or a scar that leaks or reopens can be signs of infection, which needs same-day medical advice when there is a metal plate. Pause exercises and contact your surgeon or doctor today; call emergency services if you feel very unwell.",
+  "De la fièvre, une rougeur ou une chaleur qui s'étend, ou une cicatrice qui coule ou se rouvre peuvent être des signes d'infection, qui nécessitent un avis médical le jour même en présence d'une plaque. Suspendez les exercices et contactez votre chirurgien ou médecin aujourd'hui ; appelez les secours si vous vous sentez très mal.",
+);
+
+export const TENDON_ADVICE = TENDON;
+export const INFECTION_ADVICE = INFECTION;
 export const FLARE_ADVICE = REDUCE;
 export const SEEK_ADVICE = SEEK;
 
@@ -28,7 +39,9 @@ const avg = (xs: (number | null | undefined)[]): number | null => {
  * `logs` may be in any order.
  */
 export function evaluateAlerts(logs: SymptomLog[], today: string): Alert[] {
-  const sorted = [...logs].sort((a, b) => a.date.localeCompare(b.date));
+  // Once anything real has been recorded, sample entries must never influence (or hide) an alert.
+  const real = logs.filter((s) => !s.sample);
+  const sorted = [...(real.length ? real : logs)].sort((a, b) => a.date.localeCompare(b.date));
   const latest = sorted[sorted.length - 1];
   if (!latest || latest.date < addDays(today, -3)) return [];
   const prior = sorted.filter((s) => s.date < latest.date && s.date >= addDays(latest.date, -14));
@@ -36,15 +49,23 @@ export function evaluateAlerts(logs: SymptomLog[], today: string): Alert[] {
   const alerts: Alert[] = [];
   const push = (id: string, level: Alert["level"], title: L, body: L) => alerts.push({ id, level, title, body, date: latest.date });
 
+  // --- Urgent: possible tendon problem or infection around the plate. 
+  // Warning signs stay visible for 3 days: saving a session creates a new, blank daily entry,
+  // which must not silence a sign recorded the day before.
+  const recent = sorted.filter((s) => s.date >= addDays(latest.date, -2));
+  if (recent.some((s) => s.tendonSigns)) push("tendon", "urgent", l("Possible tendon warning sign recorded", "Signe d'alerte possible d'un tendon enregistré"), TENDON);
+  if (recent.some((s) => s.infectionSigns)) push("infection", "urgent", l("Possible sign of infection recorded", "Signe possible d'infection enregistré"), INFECTION);
+
+  const baseline = prior7.filter((s) => s.date < addDays(latest.date, -2));
   // --- Urgent: new neurological symptoms
-  const newNumb = latest.numbness && !prior7.some((s) => s.numbness);
-  const newWeak = latest.weakness && !prior7.some((s) => s.weakness);
+  const newNumb = recent.some((s) => s.numbness) && !baseline.some((s) => s.numbness);
+  const newWeak = recent.some((s) => s.weakness) && !baseline.some((s) => s.weakness);
   if (newNumb || newWeak) {
     push("neuro", "urgent", l("New numbness or weakness recorded", "Nouvel engourdissement ou faiblesse enregistré"), SEEK);
   }
   // --- Urgent: new colour / temperature change
-  const newColour = latest.colourChange && !prior7.some((s) => s.colourChange);
-  const newTemp = latest.temperatureChange && !prior7.some((s) => s.temperatureChange);
+  const newColour = recent.some((s) => s.colourChange) && !baseline.some((s) => s.colourChange);
+  const newTemp = recent.some((s) => s.temperatureChange) && !baseline.some((s) => s.temperatureChange);
   if (newColour || newTemp) {
     push("colour-temp", "urgent", l("New colour or temperature change recorded", "Nouveau changement de couleur ou de température enregistré"), SEEK);
   }
@@ -54,8 +75,14 @@ export function evaluateAlerts(logs: SymptomLog[], today: string): Alert[] {
   if (maxPain >= 9) {
     push("severe-pain", "urgent", l("Severe pain recorded", "Douleur intense enregistrée"), SEEK);
   }
-  if (latest.swelling === 3 && (prevSwell === null || prevSwell < 2)) {
+  if (latest.swelling === 3 && (prevSwell === null || prevSwell <= 2)) {
     push("rapid-swelling", "urgent", l("Marked increase in swelling", "Nette augmentation du gonflement"), SEEK);
+  }
+
+  // --- Caution: pain well above this person's own recent level
+  const usualPain = avg(prior7.map((s) => avg([s.painBefore, s.painAfter, s.painMorning])));
+  if (maxPain >= 7 && maxPain < 9 && usualPain != null && maxPain - usualPain >= 3) {
+    push("pain-above-usual", "caution", l("Pain is well above your recent level", "La douleur est nettement au-dessus de votre niveau récent"), REDUCE);
   }
 
   // --- Caution: pain flare after exercise
@@ -71,7 +98,7 @@ export function evaluateAlerts(logs: SymptomLog[], today: string): Alert[] {
     );
   }
   // --- Caution: pain remains elevated after exercise (3 of the last 5 logs ≥ 6)
-  const last5 = sorted.slice(-5);
+  const last5 = sorted.filter((s) => s.date > addDays(latest.date, -14)).slice(-5);
   const elevated = last5.filter((s) => (s.painAfter ?? 0) >= 6).length;
   if (elevated >= 3) {
     push("pain-elevated", "caution", l("Pain remains elevated after exercise", "La douleur reste élevée après l'exercice"), REDUCE);
@@ -86,7 +113,7 @@ export function evaluateAlerts(logs: SymptomLog[], today: string): Alert[] {
     push("swelling-up", "caution", l("Swelling has increased", "Le gonflement a augmenté"), REDUCE);
   }
   // --- Caution: stiffness worse (last 3 logs vs the previous week)
-  const last3 = sorted.slice(-3);
+  const last3 = sorted.filter((s) => s.date > addDays(latest.date, -7)).slice(-3);
   const before3 = sorted.filter((s) => s.date < last3[0].date && s.date >= addDays(last3[0].date, -7));
   const stiff = (s: SymptomLog) => avg([s.fingerStiffness, s.wristStiffness]);
   const recentStiff = avg(last3.map(stiff));

@@ -33,8 +33,11 @@ export interface PeriodStats {
 export function periodStats(from: string, to: string, sessions: SessionLog[], symptoms: SymptomLog[], routine: Routine): PeriodStats {
   const s = sessions.filter((x) => x.date >= from && x.date <= to);
   const y = symptoms.filter((x) => x.date >= from && x.date <= to);
-  const planned = plannedSessions(routine, from, to);
-  const done = s.length;
+  // Days before the first record (before the app was in use) are not missed sessions.
+  const first = [...sessions, ...symptoms].reduce<string | null>((a, x) => (a == null || x.date < a ? x.date : a), null);
+  const planned = first == null || first > to ? 0 : plannedSessions(routine, first > from ? first : from, to);
+  // A session in which every exercise was skipped is not a completed session.
+  const done = s.filter((x) => x.items.some((i) => !i.skipped)).length;
   const allPain = y.flatMap((x) => [x.painBefore, x.painAfter, x.painMorning]);
   return {
     from,
@@ -64,6 +67,11 @@ export function avgTipToPalm(m: Measurement): number | null {
   return round1(mean([m.tipToPalm.index, m.tipToPalm.middle, m.tipToPalm.ring, m.tipToPalm.little]));
 }
 
+/** Whether the finger section was filled in; a wrist-only measurement says nothing about thumb reach. */
+export function fingersMeasured(m: Measurement): boolean {
+  return m.fist != null || Object.values(m.tipToPalm).some((v) => v != null) || Object.values(m.thumbOpposition).some(Boolean);
+}
+
 export function thumbReachCount(m: Measurement): number {
   return Object.values(m.thumbOpposition).filter(Boolean).length;
 }
@@ -85,7 +93,7 @@ export const METRICS: MetricDef[] = [
   { key: "ulnarDeviation", get: (m) => m.ulnarDeviation, unit: "°", higherIsBetter: true, label: { en: "Ulnar deviation", fr: "Inclinaison ulnaire" } },
   { key: "pronation", get: (m) => m.pronation, unit: "°", higherIsBetter: true, label: { en: "Pronation", fr: "Pronation" } },
   { key: "supination", get: (m) => m.supination, unit: "°", higherIsBetter: true, label: { en: "Supination", fr: "Supination" } },
-  { key: "thumbReach", get: (m) => thumbReachCount(m), unit: "/4", higherIsBetter: true, label: { en: "Fingertips reached by thumb", fr: "Doigts atteints par le pouce" } },
+  { key: "thumbReach", get: (m) => (fingersMeasured(m) ? thumbReachCount(m) : null), unit: "/4", higherIsBetter: true, label: { en: "Fingertips reached by thumb", fr: "Doigts atteints par le pouce" } },
 ];
 
 export interface MetricChange {
