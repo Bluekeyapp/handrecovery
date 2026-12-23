@@ -15,6 +15,12 @@
   --accent-strong: #a8172f; /* crimson dark enough to read on light surfaces */
   --accent-soft: #fbedee; /* blush */
   --accent-text: #ffffff;
+  --hand: #d8405a; /* exercise drawings: flat hand, shadowed fingers, contour, nails, ghost, stage */
+  --hand-back: #a92340;
+  --hand-edge: #7d1129;
+  --hand-lite: #ffe3e2;
+  --hand-ghost: #f0cdd0;
+  --hand-stage: #fbedee;
   --on-text: #ffffff; /* text on an ink (var(--text)) background */
   --info: #2f5f9e;
   --info-soft: #ecf1f8;
@@ -53,6 +59,12 @@
   --accent-strong: #f2637a;
   --accent-soft: #3a1d23;
   --accent-text: #1b1515;
+  --hand: #f2637a;
+  --hand-back: #b8415a;
+  --hand-edge: #5e1a2a;
+  --hand-lite: #ffe3e2;
+  --hand-ghost: #4a2830;
+  --hand-stage: #2b1b1e;
   --on-text: #1b1515;
   --info: #8fb4e6;
   --info-soft: #1b2330;
@@ -247,5 +259,21 @@ input[type="range"] {
   nav,
   .no-print {
     display: none !important;
+  }
+}
+
+/* Caption under an exercise drawing slides in with each new position. */
+.hand-caption {
+  animation: hand-caption 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes hand-caption {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hand-caption {
+    animation: none;
   }
 }
