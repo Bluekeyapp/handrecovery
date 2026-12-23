@@ -255,34 +255,6 @@ export default function SessionPage() {
           </Notice>
         )}
         <Card>
-          <Field label={t("How is your pain right now? (0–10)", "Quelle est votre douleur maintenant ? (0–10)")}>
-            <PainScale value={painBefore} onChange={setPainBefore} label={t("Pain before", "Douleur avant")} />
-          </Field>
-          {painBefore != null && painBefore >= 7 && (
-            <Notice tone="warn" className="mt-3">
-              {t("Your pain is high. Consider a reduced session, very gentle range, or resting today. Do not exercise through significant pain.", "Votre douleur est élevée. Envisagez une séance allégée, une amplitude très douce, ou du repos aujourd'hui. Ne vous exercez pas malgré une douleur importante.")}
-            </Notice>
-          )}
-          <div className="mt-3 border-t border-border pt-2">
-            <Switch
-              checked={reduceLoad}
-              onChange={setReduce}
-              label={t("Reduced load for today", "Charge allégée aujourd'hui")}
-              description={t("Halves repetitions, one set, shorter holds. Recommended during a symptom flare.", "Répétitions divisées par deux, une série, tenues plus courtes. Recommandé en cas de poussée.")}
-            />
-          </div>
-          {routine.sessionsPerDay > 1 && (
-            <Field label={t("Which session is this?", "Quelle séance est-ce ?")} className="mt-2">
-              <Segmented
-                size="sm"
-                value={effSlot}
-                onChange={setSlot}
-                options={[...routine.sessionTimes.slice(0, routine.sessionsPerDay).map((tm, i) => ({ value: i, label: `${i + 1} · ${tm}${doneSlots.includes(i) ? " ✓" : ""}` })), { value: -1, label: t("Extra", "Supplémentaire") }]}
-              />
-            </Field>
-          )}
-        </Card>
-        <Card>
           <div className="mb-2 text-sm font-semibold">
             {t("Today's plan", "Programme du jour")} · {plan.length} {t("exercises", "exercices")}
           </div>
@@ -301,6 +273,14 @@ export default function SessionPage() {
               ))}
             </ol>
           )}
+          <div className="mt-1 border-t border-border pt-2">
+            <Switch
+              checked={reduceLoad}
+              onChange={setReduce}
+              label={t("Lighter session", "Séance allégée")}
+              description={t("Fewer repetitions, for a flare. Pain at 7/10 or more: choose this, or rest today.", "Moins de répétitions, en cas de poussée. Douleur à 7/10 ou plus : choisissez-la, ou reposez-vous.")}
+            />
+          </div>
         </Card>
         <Button size="lg" className="w-full" disabled={plan.length === 0} onClick={start}>
           <Play size={20} /> {t("Begin", "Commencer")}
@@ -508,6 +488,9 @@ export default function SessionPage() {
           </Card>
         )}
         <Card>
+          <Field label={t("Pain before you started (0–10)", "Douleur avant de commencer (0–10)")} className="mb-4">
+            <PainScale value={painBefore} onChange={setPainBefore} label={t("Pain before", "Douleur avant")} />
+          </Field>
           <Field label={t("Pain now, after exercise (0–10)", "Douleur maintenant, après l'exercice (0–10)")}>
             <PainScale value={painAfter} onChange={setPainAfter} />
           </Field>
@@ -530,6 +513,18 @@ export default function SessionPage() {
             <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t("How did your hand feel?", "Comment s'est sentie votre main ?")} />
           </Field>
         </Card>
+        {routine.sessionsPerDay > 1 && (
+          <Card>
+            <Field label={t("Which session is this?", "Quelle séance est-ce ?")}>
+              <Segmented
+                size="sm"
+                value={effSlot}
+                onChange={setSlot}
+                options={[...routine.sessionTimes.slice(0, routine.sessionsPerDay).map((tm, i) => ({ value: i, label: `${i + 1} · ${tm}${doneSlots.includes(i) ? " ✓" : ""}` })), { value: -1, label: t("Extra", "Supplémentaire") }]}
+              />
+            </Field>
+          </Card>
+        )}
         <Button size="lg" className="w-full" onClick={saveSession}>
           {t("Save session", "Enregistrer la séance")}
         </Button>
