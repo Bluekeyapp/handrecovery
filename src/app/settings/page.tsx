@@ -14,6 +14,33 @@ import type { Profile, ReminderSlot, Reminders } from "@/lib/types";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Button, Card, CardTitle, Field, Input, Modal, Notice, NumberInput, PageHeader, Segmented, Select, Switch, Textarea, useToast } from "@/components/ui";
 
+/** Version and screen facts, shown only here: enough to tell from one screenshot why the top or bottom looks wrong. */
+function ScreenInfo() {
+  const { t } = usePrefs();
+  const [info, setInfo] = useState("");
+  useEffect(() => {
+    const read = () => {
+      const p = document.createElement("div");
+      p.style.cssText = "position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)";
+      document.body.append(p);
+      const c = getComputedStyle(p);
+      const app = window.matchMedia("(display-mode: standalone)").matches;
+      setInfo(`${app ? "app" : "web"} · ${window.innerWidth}×${window.innerHeight} / ${window.screen.width}×${window.screen.height} · ${parseFloat(c.paddingTop)}/${parseFloat(c.paddingBottom)}`);
+      p.remove();
+    };
+    read();
+    window.addEventListener("resize", read);
+    return () => window.removeEventListener("resize", read);
+  }, []);
+  return (
+    <p className="tabular mt-4 text-center text-xs text-muted">
+      {t("Version", "Version")} {process.env.NEXT_PUBLIC_BUILD} UTC
+      <br />
+      {t("Screen", "Écran")} : {info}
+    </p>
+  );
+}
+
 export default function SettingsPage() {
   const { t, lang, setLang, theme, setTheme } = usePrefs();
   const toast = useToast();
@@ -50,6 +77,7 @@ export default function SettingsPage() {
             <p className="text-sm">{t("iPhone/iPad: open in Safari → Share → “Add to Home Screen”. Android: Chrome menu → “Install app”. Desktop: install icon in the address bar. Once installed, the app works offline.", "iPhone/iPad : ouvrir dans Safari → Partager → « Sur l'écran d'accueil ». Android : menu Chrome → « Installer l'application ». Ordinateur : icône d'installation dans la barre d'adresse. Une fois installée, l'application fonctionne hors ligne.")}</p>
           </Card>
           <Disclaimer />
+          <ScreenInfo />
         </div>
       </div>
     </div>

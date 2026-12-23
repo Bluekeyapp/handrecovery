@@ -8,7 +8,7 @@ const nextConfig = {
   output: "export",
   trailingSlash: true,
   basePath,
-  env: { NEXT_PUBLIC_BASE_PATH: basePath },
+  env: { NEXT_PUBLIC_BUILD: new Date().toISOString().slice(0, 16).replace("T", " "), NEXT_PUBLIC_BASE_PATH: basePath },
   images: { unoptimized: true },
   reactStrictMode: true,
 };

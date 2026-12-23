@@ -31,7 +31,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#F7FAF8",
+  themeColor: "#06160E",
 };
 
 // Applies the saved theme before first paint to avoid a flash.
@@ -45,8 +45,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <div className="island-strip" aria-hidden="true" />
+        <div className="bottom-strip" aria-hidden="true" />
         <PrefsProvider>
-          <AppShell>{children}</AppShell>
+          <div className="page-surface">
+            <AppShell>{children}</AppShell>
+          </div>
         </PrefsProvider>
       </body>
     </html>

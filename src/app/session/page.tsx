@@ -394,7 +394,7 @@ export default function SessionPage() {
             <div aria-live="polite">
               {s.phase === "rest" ? (
                 // Full-screen rest, as in Elo Fitness: dark green gradient, white ring and clock.
-                <div className="rest-screen fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 px-6 pt-[var(--safe-top)] pb-[calc(24px+var(--safe-bottom))] text-center">
+                <div className="rest-screen fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 px-6 pt-[var(--top-strip)] pb-[calc(24px+var(--safe-bottom))] text-center">
                   <span className="rounded-full bg-white/15 px-3.5 py-1.5 text-[0.8rem] font-bold tracking-[0.08em] uppercase">{s.paused ? t("Paused", "En pause") : t("Rest", "Repos")}</span>
                   <CountdownRing light fraction={it.restSec ? s.remaining / (it.restSec * 1000) : 0} size={230}>
                     <div className="tabular text-[3.6rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
@@ -430,7 +430,7 @@ export default function SessionPage() {
                     </div>
                   ) : s.phase === "hold" ? (
                     <div className="mt-3">
-                      <CountdownRing fraction={it.holdSec ? s.remaining / (it.holdSec * 1000) : 0} size={128}>
+                      <CountdownRing fraction={it.holdSec ? s.remaining / (it.holdSec * 1000) : 0} size={120}>
                         <div className="tabular text-[2.4rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
                         <div className="mt-1 text-sm text-muted">
                           {t("rep", "rép.")} {s.rep + 1}/{it.reps}
