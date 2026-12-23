@@ -42,7 +42,7 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   /* iOS 26/27 paints a blur, tinted with the page background, over the top of web apps, down to about
      20px below the safe area (WebKit bugs 301994, 305546). The solid strip runs past it. */
-  --top-strip: calc(var(--safe-top) + min(30px, var(--safe-top)));
+  --top-strip: calc(var(--safe-top) + min(20px, var(--safe-top)));
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   /* The floating tab bar sits just above the iPhone home indicator. */
@@ -58,28 +58,16 @@
 :root:has(.rest-screen) {
   --island: #1a6641;
 }
-/* Home Screen copies installed with the old status bar setting: the clock is always white there. */
-:root.old-top:not(.dark) {
-  --island: #06160e;
-}
-
 /* iPhone and iPad only. WebKit takes the colour of the top edge from a fixed element there, but skips
    any that is 10px or thinner, and otherwise from <body>. So: a strip over 10px, and a <body> in the
    very same colour, which leaves nothing for a fade to show against. .page-surface carries the page colour. */
 @supports (-webkit-touch-callout: none) {
   :root {
-    --top-strip: max(14px, calc(var(--safe-top) + min(30px, var(--safe-top))));
+    --top-strip: max(14px, calc(var(--safe-top) + min(20px, var(--safe-top))));
   }
   html,
   body {
     background: var(--island) !important;
-  }
-  .bottom-strip {
-    position: fixed;
-    inset: auto 0 0 0;
-    z-index: 20;
-    height: 14px;
-    background-color: var(--bg);
   }
 }
 

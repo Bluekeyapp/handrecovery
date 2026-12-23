@@ -39,8 +39,8 @@ function ScreenInfo() {
     {oldTop && (
       <Notice>
         {t(
-          "To make the top of the screen follow light and dark mode, the app must be added to the Home Screen again. First download a backup above (tick photos if you want to keep them) and check it is in Files: removing the app erases its data. Then remove the app, open the link in Safari, Share → Add to Home Screen, and restore the backup here.",
-          "Pour que le haut de l'écran suive le mode clair ou sombre, l'application doit être ajoutée de nouveau à l'écran d'accueil. Téléchargez d'abord une sauvegarde ci-dessus (cochez les photos si vous voulez les garder) et vérifiez qu'elle est dans Fichiers : supprimer l'application efface ses données. Ensuite, supprimez l'application, ouvrez le lien dans Safari, Partager → Sur l'écran d'accueil, puis restaurez la sauvegarde ici.",
+          "If the clock is hard to read at the top in light mode, the app must be added to the Home Screen again. First download a backup above (tick photos if you want to keep them) and check it is in Files: removing the app erases its data. Then remove the app, open the link in Safari, Share → Add to Home Screen, and restore the backup here.",
+          "Si l'heure est difficile à lire en haut de l'écran en mode clair, l'application doit être ajoutée de nouveau à l'écran d'accueil. Téléchargez d'abord une sauvegarde ci-dessus (cochez les photos si vous voulez les garder) et vérifiez qu'elle est dans Fichiers : supprimer l'application efface ses données. Ensuite, supprimez l'application, ouvrez le lien dans Safari, Partager → Sur l'écran d'accueil, puis restaurez la sauvegarde ici.",
         )}
       </Notice>
     )}

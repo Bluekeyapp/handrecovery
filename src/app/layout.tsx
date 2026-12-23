@@ -39,7 +39,7 @@ const themeScript = `var m=document.createElement('meta');m.name='theme-color';m
 
 // "black-translucent" is deprecated by Apple (WebKit bug 317153): iOS shades the top and always draws a white clock.
 // It is fixed when the icon is added, so copies installed before this change keep it. They are the only ones with a
-// top inset, and get a dark band in light mode so the clock stays readable (see .old-top in globals.css).
+// top inset; .old-top makes the settings page explain how to get a readable clock in light mode.
 const oldTopScript = `window.hrTop=function(){var s=document.querySelector('.island-strip');document.documentElement.classList.toggle('old-top',navigator.standalone===true&&!!s&&s.offsetHeight>40)};hrTop();addEventListener('pageshow',hrTop);addEventListener('resize',hrTop);`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -51,7 +51,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <div className="island-strip" aria-hidden="true" />
         <script dangerouslySetInnerHTML={{ __html: oldTopScript }} />
-        <div className="bottom-strip" aria-hidden="true" />
         <PrefsProvider>
           <div className="page-surface">
             <AppShell>{children}</AppShell>
