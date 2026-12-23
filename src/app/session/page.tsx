@@ -326,12 +326,12 @@ export default function SessionPage() {
       exdone: t("Exercise complete", "Exercice terminé"),
     };
         return (
-      <div className="flex min-h-[calc(100dvh-2rem)] flex-col">
+      <div className="flex min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-24px)] flex-col">
         {/* Segmented progress, one segment per exercise (Elo Fitness player) */}
         <div className="mb-3 flex items-center gap-3">
           <div className="flex flex-1 gap-1" aria-label={`${s.idx + 1}/${s.plan.length}`} role="img">
             {s.plan.map((_, i) => (
-              <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < s.idx || (i === s.idx && s.phase === "exdone") ? "bg-accent" : i === s.idx ? "bg-[color-mix(in_srgb,var(--accent)_45%,var(--surface-2))]" : "bg-surface-2")} />
+              <span key={i} className={cn("h-1.5 flex-1 rounded-full", i < s.idx || (i === s.idx && s.phase === "exdone") ? "bg-accent-fill" : i === s.idx ? "bg-[color-mix(in_srgb,var(--accent)_45%,var(--surface-2))]" : "bg-surface-2")} />
             ))}
           </div>
           <Button size="sm" variant="outline" className="text-danger" onClick={stop}>
@@ -346,7 +346,7 @@ export default function SessionPage() {
         <p className="text-sm text-muted">{tl(ex.area)}</p>
 
         <div className="card my-3 p-2">
-          <HandIllustration kind={ex.illustration} size="lg" controls playing={!s.paused && s.phase !== "rest"} />
+          <HandIllustration kind={ex.illustration} size={s.phase === "ready" ? "lg" : "md"} controls playing={!s.paused && s.phase !== "rest"} />
         </div>
 
         <button type="button" onClick={() => setShowSteps((x) => !x)} className="flex items-center gap-1 text-sm font-medium text-accent">
@@ -380,9 +380,12 @@ export default function SessionPage() {
                   <Switch checked={s.guided} onChange={(v) => dispatch({ type: "guided", v })} label={t("Guided pace", "Rythme guidé")} description={t("Counts and times each repetition for you", "Compte et chronomètre chaque répétition")} />
                 </div>
               )}
-              <Button size="lg" className="w-full" onClick={() => dispatch({ type: "begin" })}>
-                <Play size={20} /> {t("Start", "Démarrer")} · {it.mode === "timed" ? `${it.minutes} min` : `${it.sets}×${it.reps}`}
-              </Button>
+              {/* Always within thumb reach, above the home indicator */}
+              <div className="sticky bottom-[calc(var(--safe-bottom)+8px)] z-10">
+                <Button size="lg" className="w-full" onClick={() => dispatch({ type: "begin" })}>
+                  <Play size={20} /> {t("Start", "Démarrer")} · {it.mode === "timed" ? `${it.minutes} min` : `${it.sets}×${it.reps}`}
+                </Button>
+              </div>
               <Button variant="ghost" className="w-full" onClick={() => dispatch({ type: "skip" })}>
                 <SkipForward size={16} /> {t("Skip this exercise", "Passer cet exercice")}
               </Button>
@@ -390,7 +393,7 @@ export default function SessionPage() {
           ) : (
             <div aria-live="polite">
               {s.phase === "rest" ? (
-                // Full-screen rest, as in Elo Fitness: dark crimson gradient, white ring and clock.
+                // Full-screen rest, as in Elo Fitness: dark green gradient, white ring and clock.
                 <div className="rest-screen fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 px-6 pt-[var(--safe-top)] pb-[calc(24px+var(--safe-bottom))] text-center">
                   <span className="rounded-full bg-white/15 px-3.5 py-1.5 text-[0.8rem] font-bold tracking-[0.08em] uppercase">{s.paused ? t("Paused", "En pause") : t("Rest", "Repos")}</span>
                   <CountdownRing light fraction={it.restSec ? s.remaining / (it.restSec * 1000) : 0} size={230}>
@@ -417,7 +420,7 @@ export default function SessionPage() {
                 </div>
               ) : (
                 <div className="text-center">
-                  <span className={cn("inline-block rounded-full px-3 py-1 text-[0.72rem] font-bold tracking-[0.06em] uppercase", s.phase === "hold" ? "bg-accent text-accent-text" : "bg-accent-soft text-accent-strong")}>{s.paused ? t("Paused", "En pause") : cue[s.phase]}</span>
+                  <span className={cn("inline-block rounded-full px-3 py-1 text-[0.72rem] font-bold tracking-[0.06em] uppercase", s.phase === "hold" ? "bg-accent-fill text-accent-text" : "bg-accent-soft text-accent-strong")}>{s.paused ? t("Paused", "En pause") : cue[s.phase]}</span>
                   {it.mode === "timed" ? (
                     <div className="mt-3">
                       <CountdownRing fraction={it.minutes ? s.remaining / (it.minutes * 60000) : 0}>

@@ -7,7 +7,7 @@ import { clearanceSummary, fistLabel } from "./report";
 import { formatDate, listDays } from "./dates";
 import { getExercise } from "./exercises";
 
-const ACCENT: [number, number, number] = [194, 29, 58]; // Elo crimson #C21D3A
+const ACCENT: [number, number, number] = [23, 89, 58]; // dark green #17593A
 const MUTED: [number, number, number] = [107, 96, 96];
 const TEXT: [number, number, number] = [27, 21, 21];
 

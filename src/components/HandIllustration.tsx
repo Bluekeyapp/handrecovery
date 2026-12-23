@@ -187,7 +187,7 @@ export function HandIllustration({ kind, className, controls = false, size = "md
   };
 
   const label = frames[shown]?.label;
-  const h = size === "sm" ? "h-24" : size === "lg" ? "h-72 sm:h-80" : "h-44";
+  const h = size === "sm" ? "h-24" : size === "lg" ? "h-[clamp(190px,27dvh,320px)]" : "h-44";
   const cv = "block h-full w-full";
 
   return (
@@ -251,7 +251,7 @@ export function HandIllustration({ kind, className, controls = false, size = "md
       {size !== "sm" && steps.length > 1 && (
         <div className="mt-2 flex justify-center gap-1.5" aria-hidden="true">
           {steps.map((i, n) => (
-            <span key={i} className={`h-1.5 rounded-full transition-all duration-300 ${n === active ? "w-6 bg-accent" : "w-1.5 bg-border"}`} />
+            <span key={i} className={`h-1.5 rounded-full transition-all duration-300 ${n === active ? "w-6 bg-accent-fill" : "w-1.5 bg-border"}`} />
           ))}
         </div>
       )}

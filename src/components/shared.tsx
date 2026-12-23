@@ -128,7 +128,7 @@ export function PhaseCard({ alerts }: { alerts: Alert[] }) {
       </div>
       <ol className="mt-3 grid grid-cols-4 gap-1.5" aria-label={t("Recovery phases", "Phases de récupération")}>
         {PHASES.map((p) => (
-          <li key={p.phase} className={cn("h-1.5 rounded-full", p.phase <= phase.current ? "bg-accent" : "bg-surface-2")} title={tl(p.name)} />
+          <li key={p.phase} className={cn("h-1.5 rounded-full", p.phase <= phase.current ? "bg-accent-fill" : "bg-surface-2")} title={tl(p.name)} />
         ))}
       </ol>
       <div className="mt-3 flex flex-wrap gap-1.5">

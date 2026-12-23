@@ -15,7 +15,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 // ---------------------------------------------------------------------------
-// Buttons follow Elo Fitness: pill-shaped, ink (near-black) by default, crimson for the main action.
+// Buttons follow Elo Fitness: pill-shaped, ink (near-black) by default, dark green for the main action.
 type BtnVariant = "primary" | "accent" | "secondary" | "ghost" | "danger" | "outline" | "light";
 export function Button({
   variant = "primary",
@@ -34,13 +34,13 @@ export function btnClass(variant: BtnVariant = "primary", size: BtnSize = "md", 
     size === "md" && "h-12 px-5 text-[15px]",
     size === "lg" && "h-[54px] px-6 text-base",
     size === "icon" && "h-11 w-11",
-    variant === "primary" && "bg-text text-on-text shadow-[0_8px_20px_-10px_rgb(27_21_21/0.45)]",
-    variant === "accent" && "bg-accent text-accent-text shadow-[0_10px_24px_-12px_color-mix(in_srgb,var(--accent)_80%,transparent)]",
-    variant === "light" && "bg-white text-[#1b1515]",
+    variant === "primary" && "bg-text text-on-text shadow-[0_8px_20px_-10px_rgb(15_30_22/0.45)]",
+    variant === "accent" && "bg-accent-fill text-accent-text shadow-[0_10px_24px_-12px_color-mix(in_srgb,var(--accent-fill)_80%,transparent)]",
+    variant === "light" && "bg-white text-[#131a16]",
     variant === "secondary" && "bg-accent-soft text-accent-strong",
     variant === "outline" && "border border-border bg-surface text-text",
     variant === "ghost" && "text-text hover:bg-surface-2",
-    variant === "danger" && "bg-danger text-white dark:text-[#1b1515]",
+    variant === "danger" && "bg-danger text-white dark:text-[#131a16]",
     className,
   );
 }
@@ -203,7 +203,7 @@ export function Switch({ checked, onChange, label, description, disabled }: { ch
         aria-labelledby={`${id}-label`}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={cn("relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors", checked ? "bg-accent" : "bg-muted/45")}
+        className={cn("relative mt-0.5 h-7 w-12 shrink-0 rounded-full transition-colors", checked ? "bg-accent-fill" : "bg-muted/45")}
       >
         <span className={cn("absolute left-0 top-0.5 h-6 w-6 rounded-full bg-white shadow transition-transform", checked ? "translate-x-[22px]" : "translate-x-0.5")} />
       </button>
@@ -255,7 +255,7 @@ export function PainScale({ value, onChange, label }: { value: number | null; on
             aria-checked={value === i}
             aria-label={`${i}`}
             onClick={() => onChange(value === i ? null : i)}
-            className={cn("tabular h-11 rounded-[10px] border text-sm font-bold transition-all", value === i ? "scale-105 border-transparent text-white dark:text-[#1b1515]" : "border-border bg-surface hover:bg-surface-2")}
+            className={cn("tabular h-11 rounded-[10px] border text-sm font-bold transition-all", value === i ? "scale-105 border-transparent text-white dark:text-[#131a16]" : "border-border bg-surface hover:bg-surface-2")}
             style={value === i ? { background: painColor(i) } : undefined}
           >
             {i}
@@ -309,11 +309,11 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
   // Portal to <body> so an animated/transformed ancestor never becomes the containing block.
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-[#140e0e]/50 backdrop-blur-[3px]" onClick={onClose} />
+      <div className="absolute inset-0 bg-[#08110c]/50 backdrop-blur-[3px]" onClick={onClose} />
       <div
         ref={ref}
         tabIndex={-1}
-        className={cn("animate-in relative flex max-h-[92dvh] w-full flex-col rounded-t-[28px] border border-border bg-surface shadow-[var(--shadow-lg)] outline-none sm:rounded-[28px]", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}
+        className={cn("animate-in relative flex max-h-[min(92dvh,calc(100dvh-var(--safe-top)-10px))] w-full flex-col rounded-t-[28px] border border-border bg-surface shadow-[var(--shadow-lg)] outline-none sm:rounded-[28px]", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
           <h2 className="text-xl font-bold">{title}</h2>
@@ -321,7 +321,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
             <X size={20} />
           </Button>
         </div>
-        <div className="overflow-y-auto px-5 py-4">{children}</div>
+        <div className={cn("overflow-y-auto overscroll-contain px-5 pt-4", footer ? "pb-4" : "pb-[calc(16px+var(--safe-bottom))]")}>{children}</div>
         {footer && <div className="safe-bottom flex flex-wrap justify-end gap-2 border-t border-border px-5 py-3">{footer}</div>}
       </div>
     </div>,

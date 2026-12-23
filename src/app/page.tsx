@@ -71,7 +71,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-3">
-      {/* Today's session — dark crimson hero card, as on the Elo Fitness home screen */}
+      {/* Today's session — dark green hero card, as on the Elo Fitness home screen */}
       <section className="hero animate-rise px-[22px] pt-6 pb-[22px]" aria-labelledby="hero-title">
         <p className="inline-block rounded-full bg-white/15 px-3 py-1.5 text-[0.76rem] font-semibold">
           {t("Phase", "Phase")} {phase.current} • {tl(phaseDef.name)}

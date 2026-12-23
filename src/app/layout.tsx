@@ -22,7 +22,8 @@ export const metadata: Metadata = {
   title: "HandRecovery",
   description: "Compagnon personnel de suivi de rééducation de la main. Données privées, stockées sur l'appareil. Pas un dispositif médical.",
   manifest: withBase("/manifest.webmanifest"),
-  appleWebApp: { capable: true, title: "HandRecovery", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "HandRecovery", statusBarStyle: "black-translucent", startupImage: [{ url: withBase("/icons/splash-iphone15pro.png"), media: "(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" }] },
+  other: { "apple-mobile-web-app-capable": "yes" },
   icons: { icon: withBase("/icons/icon.svg"), apple: withBase("/icons/apple-touch-icon.png") },
 };
 
@@ -30,7 +31,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#FBF8F7",
+  themeColor: "#F7FAF8",
 };
 
 // Applies the saved theme before first paint to avoid a flash.
@@ -43,6 +44,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body>
+        <div className="island-strip" aria-hidden="true" />
         <PrefsProvider>
           <AppShell>{children}</AppShell>
         </PrefsProvider>

@@ -1,5 +1,5 @@
 "use client";
-/** Brand mark in the Elo Fitness style: ink hand with a crimson wrist band. */
+/** Brand mark in the Elo Fitness style: ink hand with a green wrist band. */
 export function LogoMark({ className }: { className?: string }) {
   return (
     <svg viewBox="40 60 432 432" className={className} aria-hidden>

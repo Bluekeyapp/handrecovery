@@ -127,20 +127,20 @@ export class HandStage {
       g.computeVertexNormals();
       return g;
     };
-    const cup = group("cup"), glaze = std(0xc41e3a, 0.35);
+    const cup = group("cup"), glaze = std(0x1f6b45, 0.35);
     mesh(new T.CylinderGeometry(0.29, 0.25, 1.05, 64, 1, true), glaze, cup).rotation.z = -Math.PI / 2;
     const base = mesh(new T.CircleGeometry(0.25, 48), glaze, cup); base.rotation.y = Math.PI / 2; base.position.x = -0.525;
     mesh(new T.TorusGeometry(0.29, 0.016, 12, 64), glaze, cup).position.x = 0.525;
     (cup.children[2] as T.Mesh).rotation.y = Math.PI / 2;
-    mesh(new T.IcosahedronGeometry(0.31, 12), std(0xc41e3a, 0.75), group("ball"));
-    mesh(lumpy(0.3, 0.05, 6), std(0x4f9d8c, 0.5), group("putty"));
+    mesh(new T.IcosahedronGeometry(0.31, 12), std(0x1f6b45, 0.75), group("ball"));
+    mesh(lumpy(0.3, 0.05, 6), std(0xd9a441, 0.5), group("putty"));
     const db = group("dumbbell"), steel = std(0x8d9196, 0.35, 0.7), iron = std(0x2b2527, 0.55);
     mesh(new T.CylinderGeometry(0.115, 0.115, 1.7, 32), steel, db).rotation.z = Math.PI / 2;
     for (const x of [-0.82, 0.82]) for (const [dx, rad] of [[0, 0.29], [0.15, 0.24]]) { const d = mesh(new T.CylinderGeometry(rad, rad, 0.14, 6), iron, db); d.rotation.z = Math.PI / 2; d.position.x = x + Math.sign(x) * dx; }
     mesh(lumpy(0.27, 0.12, 13), std(0xffffff, 1), group("cotton"));
-    const t = mesh(lumpy(0.3, 0.07, 30), std(0xc41e3a, 1), group("towel")); t.scale.set(1.5, 0.85, 0.6);
+    const t = mesh(lumpy(0.3, 0.07, 30), std(0x1f6b45, 1), group("towel")); t.scale.set(1.5, 0.85, 0.6);
     this.table = mesh(new T.BoxGeometry(2.2, 2.6, 0.1), std(0xcdb8a8, 0.85), this.scene);
-    this.band = mesh(new T.BufferGeometry(), std(0xc41e3a, 0.6), this.scene);
+    this.band = mesh(new T.BufferGeometry(), std(0x1f6b45, 0.6), this.scene);
   }
 
   private placeProps(shot: Shot) {

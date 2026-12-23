@@ -134,10 +134,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ReminderEngine />
       {!meta.disclaimerAcceptedAt && <Onboarding />}
       {focusMode ? (
-        <main className="mx-auto min-h-dvh max-w-[560px] px-[18px] pt-[calc(var(--safe-top)+12px)] pb-6">{children}</main>
+        <main className="mx-auto min-h-dvh max-w-[560px] edge-x pt-[calc(var(--safe-top)+12px)] pb-[calc(var(--safe-bottom)+12px)]">{children}</main>
       ) : (
         <>
-          <main className="mx-auto max-w-[560px] px-[18px] pt-[calc(var(--safe-top)+20px)] pb-[calc(var(--tabbar-h)+var(--safe-bottom)+40px)]">
+          <main className="mx-auto max-w-[560px] edge-x pt-[calc(var(--safe-top)+14px)] pb-[calc(var(--tabbar-h)+var(--tabbar-bottom)+32px)]">
             <header className="mb-4 flex items-center justify-between gap-3">
               <Brand />
               <div className="flex items-center gap-2">
@@ -166,7 +166,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Floating pill tab bar, as in Elo Fitness */}
           <nav
             aria-label={t("Main navigation", "Navigation principale")}
-            className="no-print fixed bottom-[calc(12px+var(--safe-bottom))] left-1/2 z-40 grid h-[var(--tabbar-h)] w-[min(524px,calc(100%-36px))] -translate-x-1/2 grid-cols-5 gap-1 rounded-full border border-border bg-[var(--bar-bg)] p-1.5 shadow-[var(--bar-shadow)] backdrop-blur-[16px]"
+            className="no-print fixed bottom-[var(--tabbar-bottom)] left-1/2 z-40 grid h-[var(--tabbar-h)] w-[min(524px,calc(100%-36px))] -translate-x-1/2 grid-cols-5 gap-1 rounded-full border border-border bg-[var(--bar-bg)] p-1.5 shadow-[var(--bar-shadow)] backdrop-blur-[16px]"
           >
             {tabs.map((n) => {
               const active = isActive(path, n.href);
@@ -185,8 +185,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {moreOpen && (
             <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t("More", "Plus")}>
-              <div className="absolute inset-0 bg-[#140e0e]/50 backdrop-blur-[3px]" onClick={() => setMoreOpen(false)} />
-              <div className="animate-in absolute inset-x-0 bottom-0 mx-auto max-w-[560px] rounded-t-[28px] border border-border bg-bg p-[18px] pb-[calc(18px+var(--safe-bottom))] shadow-[var(--shadow-lg)]">
+              <div className="absolute inset-0 bg-[#08110c]/50 backdrop-blur-[3px]" onClick={() => setMoreOpen(false)} />
+              <div className="animate-in absolute inset-x-0 bottom-0 mx-auto max-h-[calc(100dvh-var(--safe-top)-10px)] max-w-[560px] overflow-y-auto rounded-t-[28px] border border-border bg-bg p-[18px] pb-[calc(18px+var(--safe-bottom))] shadow-[var(--shadow-lg)]">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-[1.2rem] font-bold tracking-[-0.03em]">{t("More", "Plus")}</span>
                   <Button variant="outline" size="icon" onClick={() => setMoreOpen(false)} aria-label={t("Close", "Fermer")}>

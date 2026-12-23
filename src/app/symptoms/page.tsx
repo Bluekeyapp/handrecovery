@@ -162,7 +162,7 @@ export default function SymptomsPage() {
                 <Textarea value={form.comments} onChange={(e) => set("comments", e.target.value)} />
               </Field>
             </Card>
-            <Button size="lg" className="sticky bottom-[calc(var(--tabbar-h)+var(--safe-bottom)+22px)] w-full" onClick={save}>
+            <Button size="lg" className="sticky bottom-[calc(var(--tabbar-h)+var(--tabbar-bottom)+10px)] w-full" onClick={save}>
               <Save size={18} /> {t("Save", "Enregistrer")} — {formatDate(date, lang)}
             </Button>
           </div>

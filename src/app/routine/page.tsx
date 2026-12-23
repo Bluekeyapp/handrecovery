@@ -78,7 +78,7 @@ export default function RoutinePage() {
           <Field label={t("Sessions per day", "Séances par jour")}>
             <div className="flex gap-1.5">
               {[1, 2, 3, 4].map((n) => (
-                <button key={n} type="button" onClick={() => setSessions(n)} aria-pressed={routine.sessionsPerDay === n} className={cn("tabular h-11 flex-1 rounded-[var(--radius-sm)] border font-semibold", routine.sessionsPerDay === n ? "border-accent bg-accent text-accent-text" : "border-border")}>
+                <button key={n} type="button" onClick={() => setSessions(n)} aria-pressed={routine.sessionsPerDay === n} className={cn("tabular h-11 flex-1 rounded-[var(--radius-sm)] border font-semibold", routine.sessionsPerDay === n ? "border-accent bg-accent-fill text-accent-text" : "border-border")}>
                   {n}
                 </button>
               ))}
