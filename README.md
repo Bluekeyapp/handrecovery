@@ -20,7 +20,7 @@ Chaque personne a ses propres données : tout est enregistré uniquement dans le
 | Domaine | Dossier |
 | --- | --- |
 | Tableau de bord : routine du jour, phase, alertes, tendances douleur et mobilité | `src/app/page.tsx` |
-| Bibliothèque de 28 exercices avec illustrations animées et état de verrouillage | `src/app/exercises`, `src/lib/exercises.ts`, `src/components/HandIllustration.tsx` |
+| Bibliothèque de 28 exercices avec une main 3D animée et état de verrouillage | `src/app/exercises`, `src/lib/exercises.ts`, `src/components/HandIllustration.tsx`, `src/lib/handPoses.ts` (positions), `src/lib/hand3d.ts` (rendu) |
 | Routine quotidienne et séance guidée (minuteur, répétitions, repos, pause, arrêt en cas de douleur, bilan) | `src/app/routine`, `src/app/session` |
 | Journal douleur et symptômes, graphiques, alertes | `src/app/symptoms`, `src/lib/alerts.ts` |
 | Mesures de mobilité, initial vs actuel, photos et vidéos privées | `src/app/mobility` |
@@ -68,7 +68,7 @@ Chaque push sur `main` reconstruit et publie le site sur GitHub Pages (`.github/
 
 - **Rappels** : les notifications web ne fonctionnent que si l'application est ouverte ou installée et que le navigateur les autorise. Sur iPhone, il faut l'installer sur l'écran d'accueil (iOS 16.4+). Pour des rappels fiables, utilisez « Ajouter à mon agenda (.ics) » dans Réglages.
 - **Mesures** : les mesures à partir de photos ou vidéos sont des estimations, pas des mesures cliniques au goniomètre.
-- **Illustrations** : elles sont schématiques et ne remplacent pas la démonstration d'un thérapeute.
+- **Main en 3D** : elle montre le mouvement de façon simplifiée et ne remplace pas la démonstration d'un thérapeute. Modèle de main : `@webxr-input-profiles/assets` (licence MIT, `public/models/hand-left.LICENSE.md`) ; `node scripts/build-hand.mjs` régénère `public/models/hand.bin`.
 - **Données sur un seul appareil** : effacer les données du navigateur ou désinstaller supprime tout. Faites des sauvegardes régulières.
 - **PDF** : polices intégrées (caractères latins uniquement) ; quelques symboles sont simplifiés (`≥` devient `>=`).
 - Les répétitions indiquées sont des valeurs de départ prudentes, pas des prescriptions. Le programme d'un clinicien est toujours prioritaire.

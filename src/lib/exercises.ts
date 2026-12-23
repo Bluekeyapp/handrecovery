@@ -14,8 +14,8 @@ const START_SEATED = l(
   "Asseyez-vous confortablement, l'avant-bras posé sur une table ou un coussin. Épaules relâchées, respiration lente.",
 );
 const START_UPRIGHT = l(
-  "Sit comfortably with your elbow on a table or cushion and your hand up, thumb toward your face. You then see your hand exactly as in the drawing. Shoulders relaxed, breathing slow.",
-  "Asseyez-vous confortablement, le coude posé sur une table ou un coussin, la main levée, le pouce vers votre visage. Vous voyez alors votre main exactement comme sur le dessin. Épaules relâchées, respiration lente.",
+  "Sit comfortably with your elbow on a table or cushion and your hand up, thumb toward your face. You can turn the hand on screen to match yours. Shoulders relaxed, breathing slow.",
+  "Asseyez-vous confortablement, le coude posé sur une table ou un coussin, la main levée, le pouce vers votre visage. Vous pouvez tourner la main à l'écran pour la placer comme la vôtre. Épaules relâchées, respiration lente.",
 );
 const R_NO_FORCE = l(
   "Move only within a comfortable range. Do not force the joint or push with the other hand unless your therapist has taught you to.",
