@@ -134,10 +134,10 @@ export function AppShell({ children }: { children: ReactNode }) {
       <ReminderEngine />
       {!meta.disclaimerAcceptedAt && <Onboarding />}
       {focusMode ? (
-        <main className="mx-auto min-h-dvh max-w-[560px] edge-x pt-[calc(var(--safe-top)+12px)] pb-[calc(var(--safe-bottom)+12px)]">{children}</main>
+        <main className="mx-auto min-h-dvh max-w-[560px] edge-x pt-[calc(var(--top-strip)+10px)] pb-[calc(var(--safe-bottom)+12px)]">{children}</main>
       ) : (
         <>
-          <main className="mx-auto max-w-[560px] edge-x pt-[calc(var(--safe-top)+14px)] pb-[calc(var(--tabbar-h)+var(--tabbar-bottom)+32px)]">
+          <main className="mx-auto max-w-[560px] edge-x pt-[calc(var(--top-strip)+14px)] pb-[calc(var(--tabbar-h)+var(--tabbar-bottom)+32px)]">
             <header className="mb-4 flex items-center justify-between gap-3">
               <Brand />
               <div className="flex items-center gap-2">
@@ -186,7 +186,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {moreOpen && (
             <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t("More", "Plus")}>
               <div className="absolute inset-0 bg-[#08110c]/50 backdrop-blur-[3px]" onClick={() => setMoreOpen(false)} />
-              <div className="animate-in absolute inset-x-0 bottom-0 mx-auto max-h-[calc(100dvh-var(--safe-top)-10px)] max-w-[560px] overflow-y-auto rounded-t-[28px] border border-border bg-bg p-[18px] pb-[calc(18px+var(--safe-bottom))] shadow-[var(--shadow-lg)]">
+              <div className="animate-in absolute inset-x-0 bottom-0 mx-auto max-h-[calc(100dvh-var(--top-strip)-8px)] max-w-[560px] overflow-y-auto rounded-t-[28px] border border-border bg-bg p-[18px] pb-[calc(18px+var(--safe-bottom))] shadow-[var(--shadow-lg)]">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-[1.2rem] font-bold tracking-[-0.03em]">{t("More", "Plus")}</span>
                   <Button variant="outline" size="icon" onClick={() => setMoreOpen(false)} aria-label={t("Close", "Fermer")}>

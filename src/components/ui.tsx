@@ -313,7 +313,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
       <div
         ref={ref}
         tabIndex={-1}
-        className={cn("animate-in relative flex max-h-[min(92dvh,calc(100dvh-var(--safe-top)-10px))] w-full flex-col rounded-t-[28px] border border-border bg-surface shadow-[var(--shadow-lg)] outline-none sm:rounded-[28px]", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}
+        className={cn("animate-in relative flex max-h-[min(92dvh,calc(100dvh-var(--top-strip)-8px))] w-full flex-col rounded-t-[28px] border border-border bg-surface shadow-[var(--shadow-lg)] outline-none sm:rounded-[28px]", wide ? "sm:max-w-3xl" : "sm:max-w-lg")}
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
           <h2 className="text-xl font-bold">{title}</h2>
@@ -400,7 +400,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-top)+12px)] z-[60] flex flex-col items-center gap-2 px-4">
+      <div aria-live="polite" className="pointer-events-none fixed inset-x-0 top-[calc(var(--top-strip)+10px)] z-[60] flex flex-col items-center gap-2 px-4">
         {msgs.map((m) => (
           <div key={m.id} className="animate-in rounded-full bg-text px-4 py-2.5 text-sm font-semibold text-on-text shadow-[var(--shadow-lg)]">
             {m.msg}

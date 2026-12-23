@@ -40,12 +40,22 @@
   --tabbar-h: 66px;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* iOS 27 blurs the top of Home Screen apps to about 20px below the safe area (WebKit bug 301994).
+     The green strip runs past that blur, so there is no edge or text inside it to smear. */
+  --top-strip: calc(var(--safe-top) + min(26px, var(--safe-top)));
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   /* The floating tab bar sits just above the iPhone home indicator. */
   --tabbar-bottom: max(12px, calc(var(--safe-bottom) - 8px));
   --island: #0f3d27; /* behind the clock and Dynamic Island: iOS always draws them in white */
   color-scheme: light;
+}
+
+/* In a Safari tab the top inset is 0. A thin solid fixed strip makes Safari fill the clock area with its colour instead of a soft fade. */
+@supports (-webkit-touch-callout: none) {
+  :root {
+    --top-strip: max(6px, calc(var(--safe-top) + min(26px, var(--safe-top))));
+  }
 }
 
 .dark {
@@ -114,7 +124,7 @@ html {
   -webkit-text-size-adjust: 100%;
   background: var(--bg);
   touch-action: manipulation;
-  scroll-padding-top: calc(var(--safe-top) + 24px);
+  scroll-padding-top: calc(var(--top-strip) + 16px);
 }
 body {
   background: var(--bg);
@@ -209,9 +219,8 @@ h3 {
   position: fixed;
   inset: 0 0 auto 0;
   z-index: 30;
-  height: var(--safe-top);
-  background: var(--island);
-  pointer-events: none;
+  height: var(--top-strip);
+  background-color: var(--island);
 }
 
 @keyframes fade-up {

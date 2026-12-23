@@ -25,7 +25,7 @@ export function Onboarding() {
   return (
     <div className="fixed inset-0 z-[70] overflow-y-auto bg-bg" role="dialog" aria-modal="true" aria-labelledby="ob-title">
       <div className="island-strip" aria-hidden="true" />
-      <div className="animate-rise mx-auto max-w-[560px] edge-x pt-[calc(var(--safe-top)+20px)] pb-[calc(var(--safe-bottom)+28px)]">
+      <div className="animate-rise mx-auto max-w-[560px] edge-x pt-[calc(var(--top-strip)+16px)] pb-[calc(var(--safe-bottom)+28px)]">
         <div className="mb-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 text-[1.3rem] font-bold tracking-[-0.03em]">
             <LogoMark className="h-8 w-8" />

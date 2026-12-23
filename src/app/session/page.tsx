@@ -326,7 +326,7 @@ export default function SessionPage() {
       exdone: t("Exercise complete", "Exercice terminé"),
     };
         return (
-      <div className="flex min-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-24px)] flex-col">
+      <div className="flex min-h-[calc(100dvh-var(--top-strip)-var(--safe-bottom)-22px)] flex-col">
         {/* Segmented progress, one segment per exercise (Elo Fitness player) */}
         <div className="mb-3 flex items-center gap-3">
           <div className="flex flex-1 gap-1" aria-label={`${s.idx + 1}/${s.plan.length}`} role="img">
@@ -360,7 +360,7 @@ export default function SessionPage() {
           </ol>
         )}
 
-        <div className="mt-auto pt-4">
+        <div className="mt-auto pt-2">
           {s.phase === "exdone" ? (
             <Card className="text-center">
               <CheckCircle2 size={36} className="mx-auto text-ok" />
@@ -423,15 +423,15 @@ export default function SessionPage() {
                   <span className={cn("inline-block rounded-full px-3 py-1 text-[0.72rem] font-bold tracking-[0.06em] uppercase", s.phase === "hold" ? "bg-accent-fill text-accent-text" : "bg-accent-soft text-accent-strong")}>{s.paused ? t("Paused", "En pause") : cue[s.phase]}</span>
                   {it.mode === "timed" ? (
                     <div className="mt-3">
-                      <CountdownRing fraction={it.minutes ? s.remaining / (it.minutes * 60000) : 0}>
-                        <div className="tabular text-[3rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
+                      <CountdownRing fraction={it.minutes ? s.remaining / (it.minutes * 60000) : 0} size={150}>
+                        <div className="tabular text-[2.4rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
                         <div className="mt-1 text-sm text-muted">{t("remaining", "restant")}</div>
                       </CountdownRing>
                     </div>
                   ) : s.phase === "hold" ? (
                     <div className="mt-3">
-                      <CountdownRing fraction={it.holdSec ? s.remaining / (it.holdSec * 1000) : 0} size={180}>
-                        <div className="tabular text-[2.8rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
+                      <CountdownRing fraction={it.holdSec ? s.remaining / (it.holdSec * 1000) : 0} size={128}>
+                        <div className="tabular text-[2.4rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
                         <div className="mt-1 text-sm text-muted">
                           {t("rep", "rép.")} {s.rep + 1}/{it.reps}
                         </div>
@@ -452,7 +452,7 @@ export default function SessionPage() {
                   )}
                 </div>
               )}
-              <div className="mt-5 grid grid-cols-[1fr_1.4fr_1fr] gap-2">
+              <div className="mt-3 grid grid-cols-[1fr_1.4fr_1fr] gap-2">
                 <Button variant="outline" size="lg" className="px-3" onClick={() => dispatch({ type: "pause", v: !s.paused })}>
                   {s.paused ? <Play size={19} /> : <Pause size={19} />}
                   {s.paused ? t("Resume", "Reprendre") : t("Pause", "Pause")}

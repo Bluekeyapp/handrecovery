@@ -255,7 +255,7 @@ export function HandIllustration({ kind, className, controls = false, size = "md
           ))}
         </div>
       )}
-      {canTurn && controls && state === "ready" && (
+      {canTurn && controls && size === "lg" && state === "ready" && (
         <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted">
           <Rotate3d size={14} aria-hidden="true" /> {t("Slide sideways to turn the hand", "Glissez sur le côté pour tourner la main")}
         </p>
