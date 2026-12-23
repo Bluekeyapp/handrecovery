@@ -10,7 +10,7 @@ export function CountdownRing({ fraction, children, light, size = 210 }: { fract
     <div className="relative mx-auto grid place-items-center" style={{ width: size, height: size }}>
       <svg viewBox="0 0 200 200" className="absolute inset-0 h-full w-full -rotate-90" aria-hidden>
         <circle cx="100" cy="100" r={r} fill="none" strokeWidth="10" stroke={light ? "rgb(255 255 255 / 0.16)" : "var(--surface-2)"} />
-        <circle cx="100" cy="100" r={r} fill="none" strokeWidth="10" strokeLinecap="round" stroke={light ? "#fff" : "var(--accent)"} strokeDasharray={c} strokeDashoffset={c * (1 - f)} style={{ transition: "stroke-dashoffset 0.25s linear" }} />
+        <circle cx="100" cy="100" r={r} fill="none" strokeWidth="10" strokeLinecap="round" stroke={light ? "#fff" : "var(--accent)"} strokeDasharray={c} strokeDashoffset={c * (1 - f)} style={{ transition: "stroke-dashoffset 0.12s linear" }} />
       </svg>
       <div className="relative text-center">{children}</div>
     </div>

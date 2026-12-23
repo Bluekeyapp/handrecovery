@@ -22,6 +22,7 @@ Chaque personne a ses propres données : tout est enregistré uniquement dans le
 | Tableau de bord : routine du jour, phase, alertes, tendances douleur et mobilité | `src/app/page.tsx` |
 | Bibliothèque de 28 exercices avec une main 3D animée et état de verrouillage | `src/app/exercises`, `src/lib/exercises.ts`, `src/components/HandIllustration.tsx`, `src/lib/handPoses.ts` (positions), `src/lib/hand3d.ts` (rendu) |
 | Routine quotidienne et séance guidée (minuteur, répétitions, repos, pause, arrêt en cas de douleur, bilan) | `src/app/routine`, `src/app/session` |
+| Rythme des exercices : une seule horloge pour le minuteur et la main en 3D, 3 à 5 s tenues dans chaque position | `src/lib/pace.ts`, `src/lib/player.ts` |
 | Journal douleur et symptômes, graphiques, alertes | `src/app/symptoms`, `src/lib/alerts.ts` |
 | Mesures de mobilité, initial vs actuel, photos et vidéos privées | `src/app/mobility` |
 | Renforcement et haltères (verrouillés sans autorisation) | `src/app/strength`, `src/lib/safety.ts` |

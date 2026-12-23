@@ -6,6 +6,7 @@ import { useKV } from "@/lib/hooks";
 import type { ExerciseDef } from "@/lib/types";
 import { exerciseLock } from "@/lib/safety";
 import { CATEGORY_LABEL, NO_DOSE_TEXT } from "@/lib/exercises";
+import { repMs } from "@/lib/pace";
 import { defaultRoutineItem } from "@/lib/defaults";
 import { HandIllustration } from "./HandIllustration";
 import { Badge, Button, Modal, Notice, useToast } from "./ui";
@@ -37,7 +38,8 @@ export function ExerciseDetail({ ex, onClose }: { ex: ExerciseDef | null; onClos
     await setRoutine({ ...routine, items: routine.items.map((i) => (i.exerciseId === ex.id ? { ...i, enabled: false } : i)), updatedAt: new Date().toISOString() });
     toast(t("Removed from your routine", "Retiré de votre routine"));
   };
-  const dur = ex.mode === "timed" ? t("Timed practice (minutes)", "Pratique chronométrée (minutes)") : `≈ ${ex.repDurationSec} s / ${ex.repUnit ? tl(ex.repUnit) : t("repetition", "répétition")}`;
+  const hold = item?.holdSec ?? ex.reference?.holdSec ?? 3;
+  const dur = ex.mode === "timed" ? t("Timed practice (minutes)", "Pratique chronométrée (minutes)") : `≈ ${Math.round(repMs(ex.illustration, hold) / 1000)} s / ${ex.repUnit ? tl(ex.repUnit) : t("repetition", "répétition")}`;
 
   return (
     <Modal
@@ -71,7 +73,7 @@ export function ExerciseDetail({ ex, onClose }: { ex: ExerciseDef | null; onClos
       <div className="grid grid-cols-1 gap-5 md:grid-cols-[1fr_1.1fr]">
         <div>
           <div className={`relative rounded-[var(--radius)] bg-surface-2 p-3 ${lock.locked ? "opacity-70" : ""}`}>
-            <HandIllustration kind={ex.illustration} size="lg" controls />
+            <HandIllustration kind={ex.illustration} size="lg" controls holdSec={ex.mode === "timed" ? 1 : hold} />
             {lock.locked && (
               <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">
                 <Lock size={13} /> {t("Locked", "Verrouillé")}

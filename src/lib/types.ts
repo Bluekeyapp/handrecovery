@@ -58,8 +58,6 @@ export interface ExerciseDef {
   area: L;
   objective: L;
   steps: L[];
-  /** approximate seconds for one repetition (movement + hold) */
-  repDurationSec: number;
   difficulty: 1 | 2 | 3;
   equipment: L;
   /** exercise is a candidate for the user's dumbbells (still needs clearance) */

@@ -21,6 +21,7 @@ import type {
   SymptomLog,
 } from "./types";
 import { todayISO } from "./dates";
+import { getExercise } from "./exercises";
 import { DEFAULT_CLEARANCE, DEFAULT_PHASE, DEFAULT_PROFILE, DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultQuestions } from "./defaults";
 
 export interface KVRow {
@@ -126,10 +127,29 @@ export async function setKV<K extends keyof KVTypes>(key: K, value: KVTypes[K], 
   await db.kv.put({ key, value });
 }
 
+/** Holds went from 3 to 5 seconds (thumb: 2 to 3). Only doses nobody has changed are updated, once. */
+async function updateHolds(db: HandRecoveryDB): Promise<void> {
+  const meta = await getKV("meta", db);
+  if (meta.schema >= 2) return;
+  await db.transaction("rw", db.kv, async () => {
+    const row = await db.kv.get("routine");
+    if (row) {
+      const routine = row.value as Routine;
+      const items = routine.items.map((i) => {
+        const ref = getExercise(i.exerciseId)?.reference;
+        const old = i.exerciseId === "thumb-opposition" ? 2 : 3;
+        return ref && i.doseSource === "reference" && i.holdSec === old && ref.holdSec > old ? { ...i, holdSec: ref.holdSec } : i;
+      });
+      await db.kv.put({ key: "routine", value: { ...routine, items } });
+    }
+    await db.kv.put({ key: "meta", value: { ...meta, schema: 2 } });
+  });
+}
+
 /** First-run initialisation: an empty profile with nothing authorised. Idempotent. */
 export async function ensureInitialised(lang: "en" | "fr", db = getDB()): Promise<void> {
   const meta = await db.kv.get("meta");
-  if (meta) return;
+  if (meta) return updateHolds(db);
   await db.transaction("rw", [db.kv, db.questions], async () => {
     const now = new Date().toISOString();
     await db.kv.bulkPut([

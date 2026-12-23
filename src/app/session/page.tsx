@@ -9,134 +9,21 @@ import { exerciseLock, reducedDose } from "@/lib/safety";
 import { hasFlare } from "@/lib/alerts";
 import { clearActive, readActive, saveSession as storeSession, writeActive, type ActiveSession } from "@/lib/sessions";
 import { formatDate, todayISO } from "@/lib/dates";
-import type { SessionItemLog } from "@/lib/types";
+import { exerciseSeconds } from "@/lib/pace";
+import { EMPTY, driveOf, reducer, stepsOf, type PlanItem, type S } from "@/lib/player";
 import { HandIllustration } from "@/components/HandIllustration";
 import { CountdownRing } from "@/components/CountdownRing";
 import { AlertsPanel } from "@/components/shared";
 import { Badge, btnClass, Button, Card, cn, Field, Notice, PainScale, Segmented, Switch, Textarea } from "@/components/ui";
 
-interface PlanItem {
-  exerciseId: string;
-  sets: number;
-  reps: number;
-  holdSec: number;
-  restSec: number;
-  minutes: number;
-  mode: "reps" | "timed";
-}
-
-type Phase = "ready" | "move" | "hold" | "return" | "manual" | "rest" | "timed" | "exdone";
-interface S {
-  plan: PlanItem[];
-  idx: number;
-  setNo: number;
-  rep: number;
-  phase: Phase;
-  remaining: number;
-  paused: boolean;
-  guided: boolean;
-  logs: SessionItemLog[];
-}
-type A =
-  | { type: "init"; plan: PlanItem[] }
-  | { type: "restore"; s: S }
-  | { type: "begin" }
-  | { type: "tick"; dt: number }
-  | { type: "rep" }
-  | { type: "pause"; v: boolean }
-  | { type: "guided"; v: boolean }
-  | { type: "skipRest" }
-  | { type: "skip" }
-  | { type: "discomfort"; v: boolean }
-  | { type: "toggleDiscomfort"; i: number }
-  | { type: "next" };
-
-const MOVE_MS = 3000;
-const RETURN_MS = 2000;
-
-function vibrate(ms = 25) {
+const PACE_KEY = "hr-pace";
+const readSlow = () => {
   try {
-    navigator.vibrate?.(ms);
+    return localStorage.getItem(PACE_KEY) === "slow";
   } catch {
-    /* not supported */
+    return false;
   }
-}
-
-function completeRep(s: S): S {
-  const it = s.plan[s.idx];
-  const logs = s.logs.map((l, i) => (i === s.idx ? { ...l, repsDone: l.repsDone + 1 } : l));
-  const rep = s.rep + 1;
-  if (rep >= it.reps) {
-    const logs2 = logs.map((l, i) => (i === s.idx ? { ...l, setsDone: l.setsDone + 1 } : l));
-    if (s.setNo < it.sets) {
-      vibrate(60);
-      return { ...s, logs: logs2, rep: 0, setNo: s.setNo + 1, phase: it.restSec > 0 ? "rest" : s.guided ? "move" : "manual", remaining: it.restSec > 0 ? it.restSec * 1000 : MOVE_MS };
-    }
-    vibrate(120);
-    return { ...s, logs: logs2, rep, phase: "exdone", remaining: 0 };
-  }
-  return { ...s, logs, rep, phase: s.guided ? "move" : "manual", remaining: MOVE_MS };
-}
-
-function reducer(s: S, a: A): S {
-  const it = s.plan[s.idx];
-  switch (a.type) {
-    case "init":
-      return { ...s, plan: a.plan, idx: 0, setNo: 1, rep: 0, phase: "ready", logs: a.plan.map((p) => ({ exerciseId: p.exerciseId, plannedSets: p.sets, plannedReps: p.reps, setsDone: 0, repsDone: 0, minutesDone: p.mode === "timed" ? 0 : undefined, skipped: false, discomfort: false })) };
-    case "restore":
-      return { ...a.s, paused: true };
-    case "begin":
-      if (it.mode === "timed") return { ...s, phase: "timed", remaining: it.minutes * 60000, paused: false };
-      return { ...s, phase: s.guided ? "move" : "manual", remaining: MOVE_MS, paused: false };
-    case "pause":
-      return { ...s, paused: a.v };
-    case "guided":
-      return { ...s, guided: a.v, phase: s.phase === "move" || s.phase === "hold" || s.phase === "return" || s.phase === "manual" ? (a.v ? "move" : "manual") : s.phase, remaining: MOVE_MS };
-    case "rep":
-      return completeRep(s);
-    case "skipRest":
-      return { ...s, phase: s.guided ? "move" : "manual", remaining: MOVE_MS };
-    case "tick": {
-      if (s.paused) return s;
-      if (!["move", "hold", "return", "rest", "timed"].includes(s.phase)) return s;
-      const remaining = s.remaining - a.dt;
-      if (s.phase === "timed") {
-        const total = it.minutes * 60000;
-        const logs = s.logs.map((l, i) => (i === s.idx ? { ...l, minutesDone: Math.round(((total - Math.max(0, remaining)) / 60000) * 10) / 10 } : l));
-        if (remaining <= 0) {
-          vibrate(120);
-          return { ...s, logs, phase: "exdone", remaining: 0 };
-        }
-        return { ...s, logs, remaining };
-      }
-      if (remaining > 0) return { ...s, remaining };
-      if (s.phase === "move") {
-        vibrate();
-        return it.holdSec > 0 ? { ...s, phase: "hold", remaining: it.holdSec * 1000 } : { ...s, phase: "return", remaining: RETURN_MS };
-      }
-      if (s.phase === "hold") {
-        vibrate();
-        return { ...s, phase: "return", remaining: RETURN_MS };
-      }
-      if (s.phase === "return") return completeRep(s);
-      if (s.phase === "rest") {
-        vibrate(60);
-        return { ...s, phase: s.guided ? "move" : "manual", remaining: MOVE_MS };
-      }
-      return s;
-    }
-    case "skip": {
-      const logs = s.logs.map((l, i) => (i === s.idx ? { ...l, skipped: l.repsDone === 0 && !(l.minutesDone && l.minutesDone > 0) } : l));
-      return { ...s, logs, phase: "exdone" };
-    }
-    case "discomfort":
-      return { ...s, logs: s.logs.map((l, i) => (i === s.idx ? { ...l, discomfort: a.v } : l)) };
-    case "toggleDiscomfort":
-      return { ...s, logs: s.logs.map((l, i) => (i === a.i ? { ...l, discomfort: !l.discomfort } : l)) };
-    case "next":
-      return { ...s, idx: s.idx + 1, setNo: 1, rep: 0, phase: "ready", remaining: 0 };
-  }
-}
+};
 
 function fmt(ms: number) {
   const s = Math.max(0, Math.ceil(ms / 1000));
@@ -171,7 +58,7 @@ export default function SessionPage() {
   const endedAt = useRef("");
   const [pending, setPending] = useState<ActiveSession<S> | null>(null);
   useEffect(() => setPending(readActive<S>()), []);
-  const [s, dispatch] = useReducer(reducer, { plan: [], idx: 0, setNo: 1, rep: 0, phase: "ready", remaining: 0, paused: false, guided: true, logs: [] });
+  const [s, dispatch] = useReducer(reducer, EMPTY);
 
   const reduceLoad = reduce ?? flare;
   const effSlot = slot ?? (routine.sessionTimes.slice(0, routine.sessionsPerDay).findIndex((_, i) => !doneSlots.includes(i)) ?? -1);
@@ -193,6 +80,8 @@ export default function SessionPage() {
     [routine, clearance, reduceLoad],
   );
 
+  const planMin = Math.round(plan.reduce((n, p) => n + exerciseSeconds(getExercise(p.exerciseId)!.illustration, p), 0) / 60);
+
   // timer
   useEffect(() => {
     if (stage !== "run") return;
@@ -201,7 +90,7 @@ export default function SessionPage() {
       const now = performance.now();
       dispatch({ type: "tick", dt: now - last });
       last = now;
-    }, 200);
+    }, 100);
     return () => clearInterval(id);
   }, [stage]);
 
@@ -225,8 +114,8 @@ export default function SessionPage() {
   }, [stage, sessionDate, s, reduceLoad, painBefore, painAfter, slot, notes, stopReason, stoppedEarly]);
   const storeNow = useRef(store);
   storeNow.current = store;
-  // The countdown changes 5 times a second: write on real steps, and when the app is hidden or closed.
-  useEffect(() => storeNow.current(), [stage, s.idx, s.phase, s.setNo, s.rep, s.logs, s.paused, painBefore, painAfter, slot, notes, stopReason, stoppedEarly]);
+  // The countdown changes 10 times a second: write on real steps, and when the app is hidden or closed.
+  useEffect(() => storeNow.current(), [stage, s.idx, s.phase, s.seg, s.setNo, s.rep, s.logs, s.paused, painBefore, painAfter, slot, notes, stopReason, stoppedEarly]);
   useEffect(() => {
     const fn = () => storeNow.current();
     document.addEventListener("visibilitychange", fn);
@@ -261,7 +150,7 @@ export default function SessionPage() {
     setSessionDate(today);
     setReduce(reduceLoad); // an alert appearing later must not relabel a session already under way
     startedAt.current = new Date().toISOString();
-    dispatch({ type: "init", plan });
+    dispatch({ type: "init", plan, slow: readSlow() });
     setStage("run");
   };
   const next = () => {
@@ -359,7 +248,7 @@ export default function SessionPage() {
         )}
         <Card>
           <div className="mb-2 text-sm font-semibold">
-            {t("Today's plan", "Programme du jour")} · {plan.length} {t("exercises", "exercices")}
+            {t("Today's plan", "Programme du jour")} · {plan.length} {t("exercises", "exercices")}{plan.length > 0 && ` · ≈ ${planMin} min`}
           </div>
           {plan.length === 0 && !clearance.movementAuthorised ? (
             <p className="text-sm">
@@ -403,16 +292,22 @@ export default function SessionPage() {
     const it = s.plan[s.idx];
     const ex = getExercise(it.exerciseId)!;
     const log = s.logs[s.idx];
-    const cue: Record<Phase, string> = {
-      ready: t("Get into the starting position", "Mettez-vous en position de départ"),
-      move: t("Move slowly into position", "Allez lentement dans la position"),
-      hold: t("Hold — keep breathing", "Tenez — respirez"),
-      return: t("Return slowly", "Revenez lentement"),
-      manual: t("Tap after each repetition", "Touchez après chaque répétition"),
-      rest: t("Rest", "Repos"),
-      timed: t("Practise gently", "Pratiquez en douceur"),
-      exdone: t("Exercise complete", "Exercice terminé"),
-    };
+    const step = s.phase === "step" ? stepsOf(s)[s.seg] : null;
+    const cue = s.paused
+      ? t("Paused", "En pause")
+      : s.phase === "prep"
+        ? t("Get your hand in place", "Placez votre main")
+        : s.phase === "manual"
+          ? t("Tap after each repetition", "Touchez après chaque répétition")
+          : s.phase === "timed"
+            ? t("Practise gently", "Pratiquez en douceur")
+            : step?.kind === "hold"
+              ? t("Hold — keep breathing", "Tenez — respirez")
+              : step?.kind === "return"
+                ? t("Return slowly", "Revenez lentement")
+                : step?.kind === "relax"
+                  ? t("Relax your hand", "Relâchez la main")
+                  : t("Move slowly", "Bougez lentement");
         return (
       <div className="flex min-h-[calc(100dvh-var(--top-strip)-var(--safe-bottom)-22px)] flex-col">
         {/* Segmented progress, one segment per exercise (Elo Fitness player) */}
@@ -434,7 +329,7 @@ export default function SessionPage() {
         <p className="text-sm text-muted">{tl(ex.area)}</p>
 
         <div className="card my-3 p-2">
-          <HandIllustration kind={ex.illustration} size={s.phase === "ready" ? "lg" : "md"} controls playing={!s.paused && s.phase !== "rest"} />
+          <HandIllustration kind={ex.illustration} size={s.phase === "ready" ? "lg" : "md"} controls={s.phase !== "exdone"} playing={!s.paused} holdSec={it.mode === "timed" ? 1 : it.holdSec} slow={s.slow} drive={driveOf(s)} />
         </div>
 
         <button type="button" onClick={() => setShowSteps((x) => !x)} className="flex items-center gap-1 text-sm font-medium text-accent">
@@ -448,11 +343,11 @@ export default function SessionPage() {
           </ol>
         )}
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto pt-2 md:mt-2">
           {s.phase === "exdone" ? (
             <Card className="text-center">
               <CheckCircle2 size={36} className="mx-auto text-ok" />
-              <div className="mt-1 font-semibold">{cue.exdone}</div>
+              <div className="mt-1 font-semibold">{t("Exercise complete", "Exercice terminé")}</div>
               <div className="mx-auto mt-3 max-w-xs text-left">
                 <Switch checked={log.discomfort} onChange={(v) => dispatch({ type: "discomfort", v })} label={t("This exercise caused discomfort", "Cet exercice a causé une gêne")} />
               </div>
@@ -464,8 +359,23 @@ export default function SessionPage() {
             <div className="space-y-3">
               <p className="text-center text-sm">{tl(ex.start)}</p>
               {it.mode === "reps" && (
-                <div className="flex justify-center">
+                <div className="space-y-3">
                   <Switch checked={s.guided} onChange={(v) => dispatch({ type: "guided", v })} label={t("Guided pace", "Rythme guidé")} description={t("Counts and times each repetition for you", "Compte et chronomètre chaque répétition")} />
+                  {s.guided && (
+                    <Switch
+                      checked={s.slow}
+                      onChange={(v) => {
+                        dispatch({ type: "slow", v });
+                        try {
+                          localStorage.setItem(PACE_KEY, v ? "slow" : "normal");
+                        } catch {
+                          /* the choice still applies to this session */
+                        }
+                      }}
+                      label={t("Slower movements", "Mouvements plus lents")}
+                      description={t("6 seconds to move instead of 4", "6 secondes pour bouger au lieu de 4")}
+                    />
+                  )}
                 </div>
               )}
               {/* Always within thumb reach, above the home indicator */}
@@ -479,7 +389,7 @@ export default function SessionPage() {
               </Button>
             </div>
           ) : (
-            <div aria-live="polite">
+            <div>
               {s.phase === "rest" ? (
                 // Full-screen rest in the page colour, so the top matches every other screen.
                 <div className="rest-screen fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 px-6 pt-[var(--top-strip)] pb-[calc(24px+var(--safe-bottom))] text-center">
@@ -508,7 +418,7 @@ export default function SessionPage() {
                 </div>
               ) : (
                 <div className="text-center">
-                  <span className={cn("inline-block rounded-full px-3 py-1 text-[0.72rem] font-bold tracking-[0.06em] uppercase", s.phase === "hold" ? "bg-accent-fill text-accent-text" : "bg-accent-soft text-accent-strong")}>{s.paused ? t("Paused", "En pause") : cue[s.phase]}</span>
+                  <span aria-live="polite" className={cn("inline-block rounded-full px-3 py-1 text-[0.72rem] font-bold tracking-[0.06em] uppercase", step?.kind === "hold" && !s.paused ? "bg-accent-fill text-accent-text" : "bg-accent-soft text-accent-strong")}>{cue}</span>
                   {it.mode === "timed" ? (
                     <div className="mt-3">
                       <CountdownRing fraction={it.minutes ? s.remaining / (it.minutes * 60000) : 0} size={150}>
@@ -516,9 +426,9 @@ export default function SessionPage() {
                         <div className="mt-1 text-sm text-muted">{t("remaining", "restant")}</div>
                       </CountdownRing>
                     </div>
-                  ) : s.phase === "hold" ? (
+                  ) : s.phase !== "manual" ? (
                     <div className="mt-3">
-                      <CountdownRing fraction={it.holdSec ? s.remaining / (it.holdSec * 1000) : 0} size={120}>
+                      <CountdownRing fraction={s.total ? s.remaining / s.total : 0} size={120}>
                         <div className="tabular text-[2.4rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
                         <div className="mt-1 text-sm text-muted">
                           {t("rep", "rép.")} {s.rep + 1}/{it.reps}

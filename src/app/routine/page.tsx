@@ -6,6 +6,7 @@ import { usePrefs } from "@/lib/prefs";
 import { resizeSessionTimes } from "@/lib/reminders";
 import { useAlerts, useKV } from "@/lib/hooks";
 import { EXERCISES, getExercise, CATEGORY_LABEL } from "@/lib/exercises";
+import { exerciseSeconds } from "@/lib/pace";
 import { exerciseLock } from "@/lib/safety";
 import { hasFlare } from "@/lib/alerts";
 import { defaultRoutineItem } from "@/lib/defaults";
@@ -45,8 +46,7 @@ export default function RoutinePage() {
     enabled.reduce((s, i) => {
       const ex = getExercise(i.exerciseId);
       if (!ex) return s;
-      if (ex.mode === "timed") return s + (i.minutes ?? 2) * 60;
-      return s + i.sets * i.reps * (ex.repDurationSec + i.holdSec) + Math.max(0, i.sets - 1) * i.restSec + 20;
+      return s + exerciseSeconds(ex.illustration, { ...i, mode: ex.mode });
     }, 0) / 60,
   );
 
