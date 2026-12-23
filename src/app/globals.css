@@ -51,13 +51,11 @@
   color-scheme: light;
 }
 
-/* The top follows whatever covers the page: dimmed behind a pop-up, green on the rest screen. */
-:root:has(.sheet-dim) {
-  --island: color-mix(in srgb, var(--bg), #08110c 50%);
+/* Veil behind pop-ups, in the page colour, so the top of the screen never changes colour. */
+.sheet-dim {
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
 }
-:root:has(.rest-screen) {
-  --island: #1a6641;
-}
+
 /* iPhone and iPad only. WebKit takes the colour of the top edge from a fixed element there, but skips
    any that is 10px or thinner, and otherwise from <body>. So: a strip over 10px, and a <body> in the
    very same colour, which leaves nothing for a fade to show against. .page-surface carries the page colour. */
@@ -195,8 +193,8 @@ h3 {
 
 /* Full-screen rest / hold moments in the session player. */
 .rest-screen {
-  color: #fff;
-  background: linear-gradient(180deg, #1a6641 var(--top-strip), #0a1610 75%);
+  color: var(--text);
+  background: var(--bg);
 }
 
 .bar-track {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Activity, CalendarCheck, Dumbbell, FileText, FolderHeart, Hand, LayoutDashboard, Menu, Ruler, Settings, WifiOff, X } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { usePrefs } from "@/lib/prefs";
@@ -85,6 +85,52 @@ function SampleBanner() {
   );
 }
 
+/**
+ * Once a new version is installed, reload so every screen comes from it (otherwise the open app keeps its old screens).
+ * Only when nothing can be lost: on a page change, or while the current page is untouched. Never during a session.
+ */
+function useAppUpdate(path: string) {
+  const waiting = useRef(false);
+  const touched = useRef(false);
+  const inSession = useRef(false);
+  useEffect(() => {
+    touched.current = false;
+    inSession.current = path.startsWith("/session");
+    if (waiting.current && !inSession.current) window.location.reload();
+  }, [path]);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const sw = navigator.serviceWorker;
+    let hadOne = !!sw.controller;
+    const apply = () => {
+      if (waiting.current && !touched.current && !inSession.current) window.location.reload();
+    };
+    const changed = () => {
+      if (hadOne) waiting.current = true;
+      hadOne = true;
+      apply();
+    };
+    const touch = () => {
+      touched.current = true;
+    };
+    const visible = () => {
+      if (document.visibilityState !== "visible") return;
+      sw.getRegistration().then((r) => r?.update()).catch(() => {});
+      apply();
+    };
+    sw.addEventListener("controllerchange", changed);
+    document.addEventListener("pointerdown", touch);
+    document.addEventListener("input", touch);
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      sw.removeEventListener("controllerchange", changed);
+      document.removeEventListener("pointerdown", touch);
+      document.removeEventListener("input", touch);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, []);
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { t, lang } = usePrefs();
   const path = usePathname() || "/";
@@ -105,7 +151,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     window.addEventListener("online", on);
     window.addEventListener("offline", off);
     if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
-      navigator.serviceWorker.register(withBase("/sw.js"), { scope: withBase("/") }).catch(() => {});
+      navigator.serviceWorker.register(withBase("/sw.js"), { scope: withBase("/"), updateViaCache: "none" }).catch(() => {});
     }
     return () => {
       window.removeEventListener("online", on);
@@ -114,6 +160,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => setMoreOpen(false), [path]);
+  useAppUpdate(path);
 
   const focusMode = path.startsWith("/session");
 
@@ -185,7 +232,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {moreOpen && (
             <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t("More", "Plus")}>
-              <div className="sheet-dim absolute inset-0 bg-[#08110c]/50 backdrop-blur-[3px]" onClick={() => setMoreOpen(false)} />
+              <div className="sheet-dim absolute inset-0 backdrop-blur-[3px]" onClick={() => setMoreOpen(false)} />
               <div className="animate-in absolute inset-x-0 bottom-0 mx-auto max-h-[calc(100dvh-var(--top-strip)-8px)] max-w-[560px] overflow-y-auto rounded-t-[28px] border border-border bg-bg p-[18px] pb-[calc(18px+var(--safe-bottom))] shadow-[var(--shadow-lg)]">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-[1.2rem] font-bold tracking-[-0.03em]">{t("More", "Plus")}</span>

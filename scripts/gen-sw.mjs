@@ -46,7 +46,7 @@ const CACHE = "handrecovery-${version}";
 const PRECACHE = ${JSON.stringify(urls)};
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(PRECACHE.map((u) => new Request(u, { cache: "no-cache" })))).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(
@@ -59,7 +59,8 @@ self.addEventListener("fetch", (e) => {
   if (req.mode === "navigate") {
     // network first for pages, falling back to the cached copy (or the dashboard) offline
     e.respondWith(
-      fetch(req)
+      // no-cache: ask the host every time, or its 10-minute cache mixes old and new screens
+      fetch(req, { cache: "no-cache" })
         .then((res) => {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(req, copy));

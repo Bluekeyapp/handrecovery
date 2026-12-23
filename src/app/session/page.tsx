@@ -393,28 +393,28 @@ export default function SessionPage() {
           ) : (
             <div aria-live="polite">
               {s.phase === "rest" ? (
-                // Full-screen rest, as in Elo Fitness: dark green gradient, white ring and clock.
+                // Full-screen rest in the page colour, so the top matches every other screen.
                 <div className="rest-screen fixed inset-0 z-40 flex flex-col items-center justify-center gap-6 px-6 pt-[var(--top-strip)] pb-[calc(24px+var(--safe-bottom))] text-center">
-                  <span className="rounded-full bg-white/15 px-3.5 py-1.5 text-[0.8rem] font-bold tracking-[0.08em] uppercase">{s.paused ? t("Paused", "En pause") : t("Rest", "Repos")}</span>
-                  <CountdownRing light fraction={it.restSec ? s.remaining / (it.restSec * 1000) : 0} size={230}>
+                  <span className="rounded-full bg-accent-soft text-accent-strong px-3.5 py-1.5 text-[0.8rem] font-bold tracking-[0.08em] uppercase">{s.paused ? t("Paused", "En pause") : t("Rest", "Repos")}</span>
+                  <CountdownRing fraction={it.restSec ? s.remaining / (it.restSec * 1000) : 0} size={230}>
                     <div className="tabular text-[3.6rem] leading-none font-bold tracking-[-0.04em]">{fmt(s.remaining)}</div>
-                    <div className="mt-1 text-sm text-white/75">{t("seconds", "secondes")}</div>
+                    <div className="mt-1 text-sm text-muted">{t("seconds", "secondes")}</div>
                   </CountdownRing>
                   <div>
-                    <div className="text-white/70">{t("Next", "Ensuite")}</div>
+                    <div className="text-muted">{t("Next", "Ensuite")}</div>
                     <div className="text-xl font-bold">
                       {tl(ex.name)} · {t("set", "série")} {s.setNo}/{it.sets}
                     </div>
                   </div>
                   <div className="flex w-full max-w-sm gap-2">
-                    <Button variant="ghost" size="lg" className="flex-1 bg-white/12 text-white hover:bg-white/20" onClick={() => dispatch({ type: "pause", v: !s.paused })}>
+                    <Button variant="outline" size="lg" className="flex-1" onClick={() => dispatch({ type: "pause", v: !s.paused })}>
                       {s.paused ? <Play size={19} /> : <Pause size={19} />} {s.paused ? t("Resume", "Reprendre") : t("Pause", "Pause")}
                     </Button>
-                    <Button variant="light" size="lg" className="flex-1" onClick={() => dispatch({ type: "skipRest" })}>
+                    <Button variant="primary" size="lg" className="flex-1" onClick={() => dispatch({ type: "skipRest" })}>
                       <SkipForward size={19} /> {t("Skip rest", "Passer")}
                     </Button>
                   </div>
-                  <Button variant="ghost" size="sm" className="text-white/80 hover:bg-white/10" onClick={stop}>
+                  <Button variant="ghost" size="sm" onClick={stop}>
                     <Square size={14} /> {t("Stop session", "Arrêter la séance")}
                   </Button>
                 </div>
