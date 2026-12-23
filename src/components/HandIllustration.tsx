@@ -33,12 +33,6 @@ type Shape =
   | { k: "tap"; a: Pt; b: Pt; ra: number; rb: number } // tapered limb: circle a to circle b
   | { k: "poly"; pts: Pt[]; r: number }; // polygon with rounded corners
 
-/** Small bilingual caption inside a drawing. */
-function Tx({ en, fr }: { en: string; fr: string }) {
-  const { t } = usePrefs();
-  return <>{t(en, fr)}</>;
-}
-
 /** Outline of the smallest shape containing circle a and circle b. */
 function taperPath(a: Pt, b: Pt, ra: number, rb: number): string {
   const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -90,38 +84,36 @@ function FadeOut({ from, to, children }: { from: Pt; to: Pt; children: ReactNode
   );
 }
 
-const BACK_FILL = "var(--hand-back)";
-/** Samples the pose a little earlier in the movement: used for finger stagger, follow-through and trails. */
 type At = (lag: number) => P;
-
-/** Fading streak that shows the path a fingertip has just travelled. */
-function Trail({ at, point }: { at: At; point: (p: P) => Pt }) {
-  const pts = Array.from({ length: 13 }, (_, i) => point(at(i * 0.025)));
-  if (Math.hypot(pts[0][0] - pts[12][0], pts[0][1] - pts[12][1]) < 1) return null;
-  return (
-    <g stroke="var(--accent)">
-      {pts.slice(1).map((q, i) => (
-        <line key={i} x1={pts[i][0]} y1={pts[i][1]} x2={q[0]} y2={q[1]} strokeWidth={7 * (1 - i / 13)} opacity={0.42 * (1 - i / 12)} />
-      ))}
-    </g>
-  );
-}
-/** Ring that spreads once when a target is reached. */
-function Ripple({ c, hold }: { c: Pt; hold: number }) {
-  const t = Math.min(1, hold / 0.65);
-  if (t <= 0 || t >= 1) return null;
-  const e = 1 - Math.pow(1 - t, 3);
-  return <circle cx={c[0]} cy={c[1]} r={6 + 15 * e} fill="none" stroke="var(--accent)" strokeWidth={3 * (1 - t)} opacity={1 - t} />;
-}
-
 const LINE = { fill: "none", stroke: "var(--hand-edge)", strokeWidth: 1.3, strokeLinecap: "round" as const };
 
+// Colour carries one meaning: crimson = the part that moves, pale = the part that stays still.
+const MOVE = "var(--hand)";
+const MOVE_FAR = "var(--hand-back)";
+const STILL = "var(--hand-still)";
+const STILL_FAR = "var(--hand-still-back)";
+
 // ---------------------------------------------------------------------------
-// Side view: LEFT hand seen from the thumb side, back of the hand up, fingers pointing right.
+// Side view: the wearer's own LEFT hand with the thumb toward their face.
+// Built with fingers pointing right and palm down; OwnView turns it upright (fingers up, palm to the right).
 const KNUCKLE: Pt = [104, 52];
 const WRIST: Pt = [38, 57];
 const go = (from: Pt, ang: number, len: number): Pt => [from[0] + len * Math.cos(rad(ang)), from[1] + len * Math.sin(rad(ang))];
 
+/** index, middle, ring, little. The view is tilted slightly from above and behind, so each finger shows beside the next. */
+const FINGER_BASE: { base: Pt; scale: number }[] = [
+  { base: KNUCKLE, scale: 1 },
+  { base: [107, 46], scale: 1.06 },
+  { base: [107.5, 39.5], scale: 0.99 },
+  { base: [105, 33], scale: 0.82 },
+];
+/** Same hand tilted slightly toward the palm: used when one finger moves alone, so the others never hide it. */
+const FINGER_BASE_OPEN: { base: Pt; scale: number }[] = [
+  { base: KNUCKLE, scale: 1 },
+  { base: [107, 59], scale: 1.06 },
+  { base: [107, 66], scale: 0.99 },
+  { base: [103.5, 72.5], scale: 0.82 },
+];
 function sideFinger(base: Pt, scale: number, mcp: number, pip: number, dip: number) {
   const p1 = go(base, mcp, 36 * scale);
   const p2 = go(p1, mcp + pip, 23 * scale);
@@ -135,83 +127,108 @@ function sideFinger(base: Pt, scale: number, mcp: number, pip: number, dip: numb
   const end = mcp + pip + dip;
   const n0 = go(go(p3, end + 180, 3.5 * scale), end - 90, 3 * scale);
   const n1 = go(go(p3, end, 3 * scale), end - 90, 2.4 * scale);
-  return { shapes, tip: p3, joints: [base, p1, p2] as Pt[], nail: `M ${n0[0]} ${n0[1]} L ${n1[0]} ${n1[1]}` };
+  return { shapes, tip: p3, nail: `M ${n0[0]} ${n0[1]} L ${n1[0]} ${n1[1]}` };
 }
 
-/** `far`: seen from the little-finger side, so the thumb is hidden behind the hand. */
-function SideHand({ mcp, pip, dip, late, joints = true, forearm = true, far = false, children }: { mcp: number; pip: number; dip: number; late?: P[]; joints?: boolean; forearm?: boolean; far?: boolean; children?: ReactNode }) {
-  const index = sideFinger(KNUCKLE, 1, mcp, pip, dip);
-  // Middle, ring and little follow the index one after another.
-  const own: P = { mcp, pip, dip };
-  const [m, g, q] = [late?.[0] ?? own, late?.[1] ?? own, late?.[2] ?? own];
-  const back = [
-    sideFinger([98, 58], 0.8, q.mcp + 6, q.pip + 3, q.dip),
-    sideFinger([101, 55], 0.98, g.mcp + 4, g.pip + 2, g.dip),
-    sideFinger([104, 51], 1.08, m.mcp + 1, m.pip, m.dip),
-  ];
-  const lift = Math.min(1, Math.max(0, mcp / 80)); // the thumb moves out of the way as the knuckles bend
-  const t0: Pt = [58, 63];
-  const t1 = lerpPt([78, 76], [80, 68], lift);
-  const t2 = lerpPt([95, 84], [98, 65], lift);
-  const t3 = lerpPt([108, 88], [111, 61], lift);
+const ZERO: P = { mcp: 0, pip: 0, dip: 0 };
+const OPEN: P = { mcp: 4, pip: 6, dip: 4 };
+
+// Thumb-to-finger touch: where the thumb tip goes, and the finger bend that brings that fingertip to it.
+const THUMB_MEETS: Pt[] = [[110, 108], [110, 113], [106, 116], [99, 116]];
+const TOUCH: P[] = THUMB_MEETS.map((m, i) => {
+  const f = FINGER_BASE_OPEN[i];
+  let best = { score: Infinity, pose: ZERO };
+  for (let mcp = 20; mcp <= 90; mcp += 2)
+    for (let pip = 20; pip <= 90; pip += 2) {
+      const pose = { mcp, pip, dip: pip * 0.5 };
+      const [x, y] = sideFinger(f.base, f.scale, pose.mcp, pose.pip, pose.dip).tip;
+      const score = Math.hypot(x - m[0] - 9, y - m[1] - 3) + Math.abs(mcp - pip) * 0.02;
+      if (score < best.score) best = { score, pose };
+    }
+  return best.pose;
+});
+
+/**
+ * `fingers`: bend of index, middle, ring, little. `active`: which of them move (crimson).
+ * `reach`: 0 = thumb resting, pointing at the viewer so it never hides the fingers; 1 = touching finger `meet`.
+ */
+function SideHand({ fingers, active, thumbActive, palmActive, reach = 0, meet = 0, thumbPath, forearm = true, far = false, open = false, children }: { open?: boolean; fingers: P[]; active: boolean[]; thumbActive?: boolean; palmActive?: boolean; reach?: number; meet?: number; thumbPath?: [Pt, Pt, Pt]; forearm?: boolean; far?: boolean; children?: ReactNode }) {
+  const roots = open ? FINGER_BASE_OPEN : FINGER_BASE;
+  const parts = fingers.map((f, i) => sideFinger(roots[i].base, roots[i].scale, f.mcp, f.pip, f.dip));
+  const palmFill = palmActive ? MOVE : STILL;
   const palm: Shape[] = [
     ...(forearm ? [{ k: "tap" as const, a: [-30, 58] as Pt, b: WRIST, ra: 15.5, rb: 12 }] : []),
     { k: "poly", pts: [[40, 52], [70, 49], [103, 50], [102, 57], [84, 66], [58, 67], [40, 62]], r: 7.5 },
   ];
+  const indexFill = active[0] ? MOVE : STILL;
+  const goal = THUMB_MEETS[Math.max(0, Math.min(3, Math.round(meet)))];
+  const t0: Pt = [58, 63];
+  const t1 = thumbPath?.[0] ?? lerpPt([75, 65], [78, 80], reach);
+  const mid = lerpPt([78, 80], goal, 0.56);
+  const t2 = thumbPath?.[1] ?? lerpPt([86, 63], [mid[0] - 4, mid[1] + 4], reach);
+  const t3 = thumbPath?.[2] ?? lerpPt([94, 60], goal, reach);
+  const thumbFill = thumbActive ? MOVE : palmFill;
   const body = (
     <g>
-      {back.map((f, i) => (
-        <Silhouette key={i} shapes={f.shapes} fill={BACK_FILL} sw={1.3} />
-      ))}
+      {[3, 2, 1].map((i) => {
+        const hand: Shape = { k: "tap", a: [WRIST[0] + 4, WRIST[1] - 1 + (open ? 1.2 : -1.4) * i], b: roots[i].base, ra: 9, rb: 8.4 * roots[i].scale };
+        const f = active[i] ? (active[0] ? MOVE_FAR : MOVE) : STILL_FAR;
+        const h = palmActive ? MOVE_FAR : STILL_FAR;
+        return (
+          <g key={i}>
+            {f === h ? <Silhouette shapes={[hand, ...parts[i].shapes]} fill={f} /> : <><Silhouette shapes={[hand]} fill={h} /><Silhouette shapes={parts[i].shapes} fill={f} /></>}
+            <path d={parts[i].nail} {...LINE} stroke="var(--hand-lite)" strokeWidth={2} />
+          </g>
+        );
+      })}
       {children}
-      <Silhouette shapes={[...palm, ...index.shapes]} />
-      <path d={index.nail} {...LINE} stroke="var(--hand-lite)" strokeWidth={2.4} />
+      {indexFill === palmFill ? (
+        <Silhouette shapes={[...palm, ...parts[0].shapes]} fill={palmFill} />
+      ) : (
+        <>
+          <Silhouette shapes={palm} fill={palmFill} />
+          <Silhouette shapes={parts[0].shapes} fill={indexFill} />
+        </>
+      )}
+      <path d={parts[0].nail} {...LINE} stroke="var(--hand-lite)" strokeWidth={2.4} />
       {!far && (
         <>
           <Silhouette
+            fill={thumbFill}
             shapes={[
               { k: "tap", a: t0, b: t1, ra: 9.5, rb: 7.6 },
-              { k: "tap", a: t1, b: t2, ra: 7.6, rb: 6.6 },
-              { k: "tap", a: t2, b: t3, ra: 6.6, rb: 5.2 },
+              { k: "tap", a: t1, b: t2, ra: 7.6, rb: 6.8 },
+              { k: "tap", a: t2, b: t3, ra: 6.8, rb: 5.6 },
             ]}
           />
           {/* Blend the thumb base into the palm */}
-          <path d={taperPath([50, 58], lerpPt(t0, t1, 0.35), 8.5, 8.2)} fill="var(--hand)" />
+          {thumbFill === palmFill && <path d={taperPath([50, 58], lerpPt(t0, t1, 0.35), 8.5, 8.2)} fill={palmFill} />}
+          {reach < 0.4 && <ellipse cx={t3[0] + 0.5} cy={t3[1] - 0.5} rx={3.6} ry={2.8} fill="var(--hand-lite)" opacity={1 - reach * 2.5} transform={`rotate(-14 ${t3[0]} ${t3[1]})`} />}
         </>
       )}
-      {joints && index.joints.map((j, i) => (i === 0 && lift > 0.5 && !far ? null : <circle key={i} cx={j[0]} cy={j[1]} r={2} fill="var(--hand-lite)" opacity={0.9} />))}
     </g>
   );
-  return forearm ? <FadeOut from={[0, 0]} to={[26, 0]}>{body}</FadeOut> : body;
+  return forearm ? <FadeOut from={[20, 0]} to={[36, 0]}>{body}</FadeOut> : body;
 }
-
-function FingerSide({ p, at, children }: { p: P; at?: At; children?: ReactNode }) {
-  const bent = Math.max(p.mcp, p.pip, p.dip) > 4;
-  return (
-    <g transform="translate(0 6)">
-      {bent && !children && <Silhouette shapes={sideFinger(KNUCKLE, 1, 0, 0, 0).shapes} fill="var(--hand-ghost)" stroke="var(--hand-ghost)" sw={0} />}
-      {at && <Trail at={at} point={(x) => go(sideFinger(KNUCKLE, 1, x.mcp, x.pip, x.dip).tip, x.mcp + x.pip + x.dip, 4)} />}
-      <SideHand mcp={p.mcp} pip={p.pip} dip={p.dip} late={at && [at(0.04), at(0.08), at(0.12)]}>
-        {children}
-      </SideHand>
-      <text x={34} y={94} textAnchor="middle" fontSize={8} fill="var(--muted)">
-        ▲ <Tx en="palm" fr="paume" />
-      </text>
-    </g>
-  );
+/** Turns the side view upright, as seen when the elbow rests on the table and the thumb points at the face. */
+function OwnView({ children }: { children: ReactNode }) {
+  return <g transform="translate(6 197) rotate(-90)">{children}</g>;
 }
+const ALL = [true, true, true, true];
+const same = (p: P) => [p, p, p, p];
 
 // ---------------------------------------------------------------------------
-// Top view hand (thumb on the right = LEFT hand seen from the back).
+// View from above (thumb on the right = the wearer's own LEFT hand, palm down).
 interface TopPose {
   spread?: number; // 0..1
   bend?: [number, number, number, number]; // little, ring, middle, index 0..1
-  thumbT?: number; // 0..1 toward target
-  thumbTarget?: number; // 0..3 (little..index)
+  thumbT?: number; // 0..1 thumb tucked toward the index
   dev?: number; // deviation degrees (+ = toward thumb)
   drag?: number; // fingers trailing behind the palm while it moves, degrees
   side?: "dorsal" | "palm";
 }
+/** Which part is crimson: everything, nothing, the fingers, or the whole hand without the forearm. */
+type Tone = "all" | "none" | "fingers" | "hand";
 function topHand(pose: TopPose) {
   const W: Pt = [100, 124];
   const spread = pose.spread ?? 0.15;
@@ -228,44 +245,53 @@ function topHand(pose: TopPose) {
   // The end of the finger folds over at the middle joint, seen foreshortened from above.
   const pips: Pt[] = bases.map((b, i) => go(b, angs[i] - 90, lens[i] * 0.55 * Math.cos(rad(40 * bend[i]))));
   const tips: Pt[] = pips.map((b, i) => go(b, angs[i] - 90, lens[i] * 0.45 * Math.cos(rad(150 * bend[i]))));
-  const thumbTipRest: Pt = [153, 80];
-  const tgt = Math.round(pose.thumbTarget ?? 3);
-  const target = tips[Math.max(0, Math.min(3, tgt))];
   const k = ease(pose.thumbT ?? 0);
-  const thumbTip = lerpPt(thumbTipRest, [target[0] + 4, target[1] + 6], k);
+  const thumbTip = lerpPt([153, 80], [tips[3][0] + 4, tips[3][1] + 6], k);
   const thumbMid = lerpPt([138, 98], [131, 88], k);
   const dev = pose.dev ?? 0;
   const R = (q: Pt) => rotPt(q, dev, W);
   const palm: Shape = { k: "poly", pts: ([[88, 122], [112, 122], [120, 102], [119, 82], [105, 79], [92, 81], [80, 87], [81, 104]] as Pt[]).map(R), r: 7 };
-  const lower: Shape[] = bases.map((b, i) => ({ k: "tap" as const, a: R(b), b: R(pips[i]), ra: radii[i] + 0.5, rb: radii[i] - 0.2 }));
-  const upper: Shape[] = pips.map((b, i) => ({ k: "tap" as const, a: R(b), b: R(tips[i]), ra: radii[i] - 0.2, rb: radii[i] - 1 }));
-  const fingers = [...lower, ...upper];
+  const fingers: Shape[] = [
+    ...bases.map((b, i) => ({ k: "tap" as const, a: R(b), b: R(pips[i]), ra: radii[i] + 0.5, rb: radii[i] - 0.2 })),
+    ...pips.map((b, i) => ({ k: "tap" as const, a: R(b), b: R(tips[i]), ra: radii[i] - 0.2, rb: radii[i] - 1 })),
+  ];
   const thumb: Shape[] = [
     { k: "tap", a: R([112, 112]), b: R(thumbMid), ra: 11, rb: 7.4 },
     { k: "tap", a: R(thumbMid), b: R(thumbTip), ra: 7.4, rb: 5.6 },
   ];
   const forearm: Shape = { k: "tap", a: [100, 185], b: W, ra: 23, rb: 17.5 };
   const thumbDir = (Math.atan2(thumbTip[1] - thumbMid[1], thumbTip[0] - thumbMid[0]) * 180) / Math.PI + 90 + dev;
-  return { palm, fingers, upper, thumb, forearm, tips: tips.map(R), thumbTip: R(thumbTip), thumbDir, angs: angs.map((a) => a + dev), bend, R, k };
+  return { palm, fingers, thumb, forearm, tips: tips.map(R), thumbTip: R(thumbTip), thumbDir, angs: angs.map((a) => a + dev), bend, R };
 }
-function Nail({ at, ang, s = 1 }: { at: Pt; ang: number; s?: number }) {
-  return <rect x={-2.7 * s} y={-3.4 * s} width={5.4 * s} height={6.6 * s} rx={2.4 * s} transform={`translate(${at[0]} ${at[1]}) rotate(${ang})`} fill="var(--hand-lite)" opacity={0.9} />;
+function Nail({ at, ang, s = 1, w = 1 }: { at: Pt; ang: number; s?: number; w?: number }) {
+  return <rect x={-2.7 * s * w} y={-3.4 * s} width={5.4 * s * w} height={6.6 * s} rx={2.4 * s * w} transform={`translate(${at[0]} ${at[1]}) rotate(${ang})`} fill="var(--hand-lite)" opacity={0.9} />;
 }
-function HandTop({ pose, mirror, fill, showForearm = true }: { pose: TopPose; mirror?: boolean; fill?: string; showForearm?: boolean }) {
+function HandTop({ pose, mirror, tone = "all", showForearm = true }: { pose: TopPose; mirror?: boolean; tone?: Tone; showForearm?: boolean }) {
   const h = topHand(pose);
   const side = pose.side ?? "dorsal";
   const pt = (q: Pt) => h.R(q).join(" ");
-  const base = [...(showForearm ? [h.forearm] : []), h.palm, ...h.fingers];
-  const crossing = h.k > 0.05; // the thumb passes in front of the palm: give it its own outline
+  const arm = showForearm ? [h.forearm] : [];
+  const base = tone === "all" ? MOVE : STILL;
   const body = (
     <g>
-      <Silhouette shapes={crossing ? base : [...base, ...h.thumb]} fill={fill} />
+      {tone === "fingers" ? (
+        <>
+          <Silhouette shapes={[...arm, h.palm, ...h.fingers, ...h.thumb]} fill={MOVE} />
+          <Silhouette shapes={[...arm, h.palm]} fill={STILL} stroke={STILL} sw={0} />
+          <path d={taperPath([100, 108], [112, 111], 9, 10)} fill={STILL} />
+        </>
+      ) : tone === "hand" ? (
+        <>
+          <Silhouette shapes={arm} fill={STILL} />
+          <Silhouette shapes={[h.palm, ...h.fingers, ...h.thumb]} fill={MOVE} />
+        </>
+      ) : (
+        <Silhouette shapes={[...arm, h.palm, ...h.fingers, ...h.thumb]} fill={base} />
+      )}
       {side === "dorsal" ? (
         <>
           {h.tips.map((t, i) => (h.bend[i] < 0.3 ? <Nail key={i} at={t} ang={h.angs[i]} s={i === 0 ? 0.88 : 1} /> : null))}
-          {([[79, 85], [92, 80], [105.5, 78], [118.5, 81]] as Pt[]).map((q, i) => (
-            <path key={i} d={`M ${pt([q[0] - 3, q[1]])} Q ${pt([q[0], q[1] - 2.2])} ${pt([q[0] + 3, q[1]])}`} {...LINE} opacity={0.45} />
-          ))}
+          <Nail at={h.thumbTip} ang={h.thumbDir} s={1.05} />
         </>
       ) : (
         <g {...LINE} opacity={0.5}>
@@ -274,39 +300,28 @@ function HandTop({ pose, mirror, fill, showForearm = true }: { pose: TopPose; mi
           <path d={`M ${pt([121, 91])} Q ${pt([103, 99])} ${pt([103, 121])}`} />
         </g>
       )}
-      {side === "palm" && h.upper.map((u, i) => (h.bend[i] > 0.1 ? <Silhouette key={i} shapes={[u]} fill={fill} opacity={Math.min(1, (h.bend[i] - 0.1) * 5)} /> : null))}
-      {crossing && (
-        <>
-          <Silhouette shapes={h.thumb} fill={fill} />
-          <circle cx={h.R([110, 112])[0]} cy={h.R([110, 112])[1]} r={11.5} fill={fill ?? "var(--hand)"} />
-        </>
-      )}
-      {side === "dorsal" && <Nail at={h.thumbTip} ang={h.thumbDir} s={1.05} />}
     </g>
   );
   return <g transform={mirror ? "translate(200 0) scale(-1 1)" : undefined}>{showForearm ? <FadeOut from={[0, 158]} to={[0, 134]}>{body}</FadeOut> : body}</g>;
 }
 
 // ---------------------------------------------------------------------------
-// Wrist side view: angle (+ = hand moves down)
+// Wrist side view: forearm resting on the table, thumb toward the viewer. angle + = hand moves down
 function WristSide({ p, at, dumbbell, palmUp }: { p: P; at?: At; dumbbell?: boolean; palmUp?: boolean }) {
-  const S = 0.62;
-  const W: Pt = [88, 66];
+  const S = 0.64;
+  const W: Pt = [84, 66];
   // Hand drawn around its own wrist, then placed, tilted and (palm up) turned over.
-  const place = (a: number) => `translate(${W[0]} ${W[1]}) rotate(${a}) scale(${S} ${palmUp ? -S : S}) translate(${-WRIST[0]} ${-WRIST[1]})`;
+  const place = `translate(${W[0]} ${W[1]}) rotate(${p.angle}) scale(${S} ${palmUp ? -S : S}) translate(${-WRIST[0]} ${-WRIST[1]})`;
   const drag = at ? Math.max(-14, Math.min(14, (p.angle - at(0.08).angle) * 0.7)) : 0; // relaxed fingers trail behind the hand
   const curl = dumbbell ? { mcp: 62, pip: 88, dip: 42 } : { mcp: 6 - drag, pip: 10 - drag * 0.4, dip: 6 };
   return (
     <g>
-      <rect x={0} y={79} width={80} height={7} rx={2} fill="var(--surface-2)" stroke="var(--border)" />
-      {Math.abs(p.angle) > 3 && !dumbbell && (
-        <g transform={place(0)} opacity={0.2}>
-          <SideHand mcp={6} pip={10} dip={6} joints={false} forearm={false} />
-        </g>
-      )}
-      {at && !dumbbell && <Trail at={at} point={(x) => go(W, x.angle + 3, 92)} />}
-      <g transform={place(p.angle)}>
-        <SideHand {...curl} joints={false} forearm={false} far={palmUp}>
+      <rect x={0} y={79} width={74} height={6} rx={2} fill="var(--border)" />
+      <FadeOut from={[2, 0]} to={[26, 0]}>
+        <Silhouette fill={STILL} shapes={[{ k: "tap", a: [-20, 66], b: W, ra: 12, rb: 8.6 }]} />
+      </FadeOut>
+      <g transform={place}>
+        <SideHand fingers={same(curl)} active={ALL} palmActive thumbActive forearm={false} far={palmUp}>
           {dumbbell && (
             <g>
               <circle cx={98} cy={76} r={29} fill="var(--surface-2)" stroke="var(--muted)" strokeWidth={3} />
@@ -315,54 +330,73 @@ function WristSide({ p, at, dumbbell, palmUp }: { p: P; at?: At; dumbbell?: bool
           )}
         </SideHand>
       </g>
-      <FadeOut from={[2, 0]} to={[26, 0]}>
-        <Silhouette shapes={[{ k: "tap", a: [-20, 66], b: W, ra: 12, rb: 8.4 }]} />
-      </FadeOut>
-      {/* Join forearm and hand without a line across the wrist */}
-      <path d={taperPath([W[0] - 6, W[1]], go(W, p.angle, 9), 8.2, 7.4)} fill="var(--hand)" />
-      <circle cx={W[0]} cy={W[1]} r={2.6} fill="var(--hand-lite)" />
-      <text x={40} y={99} textAnchor="middle" fontSize={8} fill="var(--muted)">
-        <Tx en="palm" fr="paume" /> {palmUp ? "▲" : "▼"}
-      </text>
     </g>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Forearm rotation: LEFT hand seen from the front, fingertips toward the viewer.
-// angle 90 = thumb up, 0 = palm down, 180 = palm up.
-function ForearmRotation({ p, at, weight }: { p: P; at?: At; weight?: boolean }) {
-  const xs = [72, 91, 110, 128];
-  const rs = [10, 10.6, 10.2, 8.8];
-  return (
+// Forearm rotation: the wearer looks down along their own LEFT forearm, elbow at the side, fingers pointing away.
+// angle 0 = palm down (back of the hand visible, thumb right), 90 = thumb up, 180 = palm up (thumb left).
+function TurnHand({ angle, fist }: { angle: number; fist?: boolean }) {
+  const c = Math.cos(rad(angle));
+  const n = Math.sin(rad(angle));
+  type V = [number, number, number]; // sideways, along the arm, height above the back of the hand
+  const X = (v: V): Pt => [100 + v[0] * c - v[2] * n, v[1]];
+  const Z = (v: V) => v[0] * n + v[2] * c;
+  const limb = (vs: V[], rs: number[]): Shape[] => vs.slice(1).map((v, i) => ({ k: "tap", a: X(vs[i]), b: X(v), ra: rs[i], rb: rs[i + 1] }));
+  const bases: V[] = [[-20, 83, 0], [-7.5, 77, 0], [5.5, 75, 0], [18, 78, 0]];
+  const lens = [31, 43, 48, 42];
+  const rad0 = [6.1, 6.8, 7.1, 6.9];
+  const rays = bases.map((b, i) => {
+    const L = lens[i];
+    const vs: V[] = fist
+      ? [b, [b[0], b[1] - L * 0.3, -7], [b[0], b[1] - L * 0.12, -22], [b[0], b[1] + 9, -17]]
+      : [b, [b[0] * 1.06, b[1] - L * 0.55, -2], [b[0] * 1.08, b[1] - L * 0.82, -5], [b[0] * 1.08, b[1] - L, -8]];
+    const r = rad0[i];
+    return { i, vs, shapes: limb(vs, [r, r - 0.6, r - 1.1, r - 1.6]), z: Z(vs[1]) };
+  });
+  const palm = bases.flatMap((b, i) => limb([[b[0] * 0.55, 121, -2], [b[0], b[1] + 1, 0]], [9.5, rad0[i] + 1.4]));
+  const tv: V[] = fist ? [[10, 113, -5], [25, 97, -15], [16, 80, -26], [4, 76, -28]] : [[10, 113, -4], [31, 99, -9], [41, 86, -11], [46, 77, -12]];
+  palm.push(...limb([[-10, 121, -2], [10, 121, -2]], [9.5, 9.5]));
+  const thumb = limb(tv, [11, 7.8, 6.7, 5.6]);
+  const thumbFront = Z(tv[2]) > 0;
+  const wr = 17 * Math.abs(c) + 13 * Math.abs(n);
+  const order = [...rays].sort((a, b) => a.z - b.z);
+  const Bar = fist && (
     <g>
-      {at && <Trail at={at} point={(x) => rotPt([44, 87], x.angle, [100, 72])} />}
-      <g transform={`rotate(${p.angle} 100 72)`}>
-        {weight && (
-          <g fill="var(--surface-2)" stroke="var(--muted)" strokeWidth={2}>
-            <rect x={44} y={85} width={112} height={7} rx={3} />
-            <rect x={34} y={76} width={12} height={25} rx={4} />
-            <rect x={154} y={76} width={12} height={25} rx={4} />
-          </g>
-        )}
-        {/* back of the hand and thumb, further from the viewer */}
-        <Silhouette fill={BACK_FILL} shapes={[{ k: "poly", pts: [[68, 64], [100, 61], [130, 65], [129, 73], [70, 74]], r: 7 }, { k: "tap", a: [68, 74], b: [52, 82], ra: 9, rb: 7.5 }]} />
-        <Silhouette shapes={[{ k: "tap", a: [52, 82], b: [47, 86], ra: 8, rb: 7.4 }]} />
-        <path d="M 40.5 82 Q 42 77.5 47 76.8" {...LINE} stroke="var(--hand-lite)" strokeWidth={2.4} />
-        {xs.map((x, i) => (
-          <g key={x}>
-            <Silhouette shapes={[{ k: "tap", a: [x, 71 + i * 0.5], b: [x, 73 + i * 0.5], ra: rs[i] - 1, rb: rs[i] - 1 }]} />
-            <path d={`M ${x - 5} ${66 + i * 0.5} Q ${x} ${62.5 + i * 0.5} ${x + 5} ${66 + i * 0.5}`} {...LINE} stroke="var(--hand-lite)" strokeWidth={2.4} />
-          </g>
-        ))}
-        <line x1={66} y1={weight ? 97 : 89} x2={132} y2={weight ? 97 : 89} stroke="var(--chart-3)" strokeWidth={3} strokeLinecap="round" />
-      </g>
-      <path d="M 58 20 A 54 54 0 0 1 142 20" fill="none" stroke="var(--muted)" strokeWidth={1.5} markerEnd="url(#arrow)" markerStart="url(#arrowStart)" opacity={0.6} />
-      <g fontSize={8} fill="var(--muted)">
-        <rect x={10} y={128} width={10} height={3} rx={1.5} fill="var(--chart-3)" />
-        <text x={24} y={132}><Tx en="palm side" fr="côté paume" /></text>
-      </g>
+      <line x1={X([-54, 70, -16])[0]} y1={70} x2={X([54, 70, -16])[0]} y2={70} stroke="var(--muted)" strokeWidth={7} strokeLinecap="round" />
+      {([-56, 56] as const).map((d) => (
+        <ellipse key={d} cx={X([d, 70, -16])[0]} cy={70} rx={4 + 9 * Math.abs(n)} ry={14} fill="var(--surface-2)" stroke="var(--muted)" strokeWidth={2.5} />
+      ))}
     </g>
+  );
+  const tip = tv[3];
+  return (
+    <FadeOut from={[0, 158]} to={[0, 134]}>
+      {Bar}
+      {!thumbFront && <Silhouette shapes={thumb} />}
+      <Silhouette shapes={[{ k: "tap", a: [100, 185], b: [100, 124], ra: wr + 5, rb: wr }]} fill={STILL} />
+      <Silhouette shapes={palm} />
+      {order.map((r) => (
+        <Silhouette key={r.i} shapes={r.shapes} />
+      ))}
+      {/* Remove the outlines of the finger roots across the palm */}
+      {palm.map((s, i) => (s.k === "tap" ? <path key={i} d={taperPath(s.a, s.b, s.ra, s.rb)} fill={MOVE} /> : null))}
+      {c > 0.25 && !fist && rays.map((r) => <Nail key={r.i} at={X(r.vs[3])} ang={0} w={c} s={r.i === 0 ? 0.88 : 1} />)}
+      {c < -0.4 && !fist && (
+        <g {...LINE} opacity={0.5 * -c}>
+          <path d={`M ${X([-22, 98, 0]).join(" ")} Q ${X([0, 99, 0]).join(" ")} ${X([11, 86, 0]).join(" ")}`} />
+          <path d={`M ${X([21, 91, 0]).join(" ")} Q ${X([4, 99, 0]).join(" ")} ${X([3, 119, 0]).join(" ")}`} />
+        </g>
+      )}
+      {thumbFront && (
+        <>
+          <Silhouette shapes={thumb} />
+          <circle cx={X([8, 112, -3])[0]} cy={112} r={11} fill={MOVE} />
+          {n > 0.4 && <Nail at={X(tip)} ang={0} w={n} s={1.05} />}
+        </>
+      )}
+    </FadeOut>
   );
 }
 
@@ -400,10 +434,10 @@ export const FRAMES: Partial<Record<IllustrationKind, Frame[]>> = {
   ],
   "finger-bend": [
     { p: { b0: 0, b1: 0, b2: 0, b3: 0 }, label: l("All straight", "Tous tendus") },
-    { p: { b0: 0, b1: 0, b2: 0, b3: 0.85 }, label: l("Index", "Index") },
-    { p: { b0: 0, b1: 0, b2: 0.85, b3: 0 }, label: l("Middle", "Majeur") },
-    { p: { b0: 0, b1: 0.85, b2: 0, b3: 0 }, label: l("Ring", "Annulaire") },
-    { p: { b0: 0.85, b1: 0, b2: 0, b3: 0 }, label: l("Little", "Auriculaire") },
+    { p: { b0: 0, b1: 0, b2: 0, b3: 1 }, label: l("Index", "Index") },
+    { p: { b0: 0, b1: 0, b2: 1, b3: 0 }, label: l("Middle", "Majeur") },
+    { p: { b0: 0, b1: 1, b2: 0, b3: 0 }, label: l("Ring", "Annulaire") },
+    { p: { b0: 1, b1: 0, b2: 0, b3: 0 }, label: l("Little", "Auriculaire") },
   ],
   "thumb-opposition": [
     { p: { t: 0, tg: 3 }, label: l("Open", "Ouverte") },
@@ -448,37 +482,49 @@ function interpolate(a: P, b: P, t: number): P {
   return out;
 }
 
-export function Scene({ kind, p, at, hold = 0 }: { kind: IllustrationKind; p: P; at?: At; hold?: number }) {
+/** Upright drawings need a taller frame. */
+const TALL = new Set<IllustrationKind>(["tendon-glide", "hook-fist", "tabletop", "straight-fist", "gentle-fist", "finger-bend", "thumb-opposition", "grip", "putty", "functional", "functional-grip"]);
+export const frameOf = (kind: IllustrationKind) => (TALL.has(kind) ? "0 0 170 176" : "0 0 200 140");
+
+export function Scene({ kind, p, at }: { kind: IllustrationKind; p: P; at?: At }) {
   switch (kind) {
     case "tendon-glide":
     case "hook-fist":
     case "tabletop":
     case "straight-fist":
     case "gentle-fist":
-      return <FingerSide p={p} at={at} />;
-    case "finger-bend":
-      return <HandTop pose={{ bend: [p.b0, p.b1, p.b2, p.b3], side: "palm", spread: 0.2 }} mirror />;
-    case "thumb-opposition": {
-      const pose = (x: P): TopPose => ({ thumbT: x.t, thumbTarget: x.tg, side: "palm", spread: 0.3, bend: [0, 1, 2, 3].map((i) => (i === Math.round(x.tg) ? 0.36 * x.t : 0)) as [number, number, number, number] });
-      const tip = (x: P): Pt => {
-        const q = topHand(pose(x)).thumbTip;
-        return [200 - q[0], q[1]];
-      };
       return (
-        <g>
-          {at && <Trail at={at} point={tip} />}
-          <HandTop pose={pose(p)} mirror />
-          {p.t > 0.98 && <Ripple c={tip(p)} hold={hold} />}
-        </g>
+        <OwnView>
+          <SideHand fingers={same(p)} active={ALL} />
+        </OwnView>
+      );
+    case "finger-bend": {
+      // Frames are little..index; the side view wants index..little.
+      const bends = [p.b3, p.b2, p.b1, p.b0];
+      return (
+        <OwnView>
+          <SideHand open fingers={bends.map((b) => ({ mcp: 4 + 62 * b, pip: 6 + 88 * b, dip: 4 + 48 * b }))} active={bends.map((b) => b > 0.02)} />
+        </OwnView>
+      );
+    }
+    case "thumb-opposition": {
+      const i = Math.round(p.tg);
+      const meet = 3 - i;
+      return (
+        <OwnView>
+          <SideHand
+            open
+            fingers={[0, 1, 2, 3].map((n) => (n === meet ? { mcp: lerp(OPEN.mcp, TOUCH[n].mcp, p.t), pip: lerp(OPEN.pip, TOUCH[n].pip, p.t), dip: lerp(OPEN.dip, TOUCH[n].dip, p.t) } : OPEN))}
+            active={[0, 1, 2, 3].map((n) => n === meet && p.t > 0.02)}
+            thumbActive
+            reach={p.t}
+            meet={meet}
+          />
+        </OwnView>
       );
     }
     case "finger-spread":
-      return (
-        <g>
-          <rect x={30} y={130} width={140} height={6} rx={2} fill="var(--surface-2)" stroke="var(--border)" />
-          <HandTop pose={{ spread: p.s * 1.6 }} />
-        </g>
-      );
+      return <HandTop pose={{ spread: p.s * 1.6 }} tone="fingers" />;
     case "wrist-flexion":
     case "wrist-extension":
       return <WristSide p={p} at={at} />;
@@ -488,13 +534,7 @@ export function Scene({ kind, p, at, hold = 0 }: { kind: IllustrationKind; p: P;
       return <WristSide p={p} at={at} dumbbell />;
     case "radial-deviation":
     case "ulnar-deviation":
-      return (
-        <g>
-          {at && <Trail at={at} point={(x) => topHand({ dev: x.dev, spread: 0.1 }).tips[2]} />}
-          <HandTop pose={{ dev: p.dev, spread: 0.1, drag: at ? (at(0.08).dev - p.dev) * 0.8 : 0 }} />
-          <text x={170} y={60} fontSize={8} fill="var(--muted)" textAnchor="middle"><Tx en="thumb" fr="pouce" /></text>
-        </g>
-      );
+      return <HandTop pose={{ dev: p.dev, spread: 0.1, drag: at ? (at(0.08).dev - p.dev) * 0.8 : 0 }} tone="hand" />;
     case "dumbbell-deviation":
       return (
         <g>
@@ -503,49 +543,36 @@ export function Scene({ kind, p, at, hold = 0 }: { kind: IllustrationKind; p: P;
             <rect x={48} y={55} width={11} height={25} rx={4} />
             <rect x={141} y={55} width={11} height={25} rx={4} />
           </g>
-          <HandTop pose={{ dev: p.dev, spread: 0.1, bend: [0.6, 0.6, 0.6, 0.6] }} />
+          <HandTop pose={{ dev: p.dev, spread: 0.1, bend: [0.6, 0.6, 0.6, 0.6] }} tone="hand" />
         </g>
       );
     case "pronation":
     case "supination":
-      return <ForearmRotation p={p} at={at} />;
+      return <TurnHand angle={p.angle} />;
     case "forearm-rotation-weight":
-      return <ForearmRotation p={p} at={at} weight />;
+      return <TurnHand angle={p.angle} fist />;
     case "desensitisation":
-      return (
-        <g>
-          <HandTop pose={{ spread: 0.3 }} />
-          <g transform={`translate(${lerp(-10, 10, p.x)} ${lerp(0, -40, p.x)})`}>
-            <path d="M 120 120 q 10 -8 20 0 t 20 0 l 0 14 q -10 8 -20 0 t -20 0 z" fill="var(--chart-2)" opacity={0.35} stroke="var(--chart-2)" />
-          </g>
-        </g>
-      );
     case "texture":
+      // A soft cloth stroking the back of the hand.
       return (
         <g>
-          <g transform="translate(-40 0)">
-            <HandTop pose={{ spread: 0.3, bend: [0, 0.2, 0.2, 0.25] }} />
+          <HandTop pose={{ spread: 0.2 }} tone="none" />
+          <g transform={`translate(${lerp(0, -4, p.x)} ${lerp(14, -26, p.x)})`}>
+            <path d="M 74 84 q 13 -9 26 0 t 26 0 l 0 22 q -13 9 -26 0 t -26 0 z" fill={MOVE} stroke="var(--hand-edge)" strokeWidth={1.5} strokeLinejoin="round" />
+            {kind === "texture" &&
+              [0, 1, 2, 3, 4].map((i) => <circle key={i} cx={81 + i * 9.5} cy={95 + (i % 2 ? 3 : -3)} r={2} fill="var(--hand-lite)" />)}
           </g>
-          {[0, 1, 2].map((i) => (
-            <g key={i} transform={`translate(${130 + i * 0} ${24 + i * 36})`} opacity={i === Math.round(p.x * 2) ? 1 : 0.55}>
-              <rect width={44} height={28} rx={6} fill="var(--surface-2)" stroke="var(--border)" />
-              {i === 0 && <path d="M6 14 q 8 -8 16 0 t 16 0" stroke="var(--chart-2)" fill="none" />}
-              {i === 1 && [8, 16, 24, 32].map((x) => <circle key={x} cx={x + 2} cy={14} r={2} fill="var(--chart-2)" />)}
-              {i === 2 && [8, 14, 20, 26, 32].map((x) => <line key={x} x1={x + 2} x2={x + 2} y1={6} y2={22} stroke="var(--chart-2)" />)}
-            </g>
-          ))}
         </g>
       );
     case "motor-imagery":
       return (
         <g>
-          <g opacity={0.5}>
-            <HandTop pose={{ spread: 0.2 }} />
+          <g transform="translate(-42 0)">
+            <HandTop pose={{ spread: 0.2 }} tone="none" />
           </g>
-          <ellipse cx={152} cy={36} rx={40} ry={30} fill="var(--surface)" stroke="var(--chart-2)" strokeWidth={1.5} />
-          <circle cx={124} cy={74} r={4} fill="var(--surface)" stroke="var(--chart-2)" />
-          <circle cx={116} cy={84} r={2.5} fill="var(--surface)" stroke="var(--chart-2)" />
-          <g transform="translate(118 6) scale(0.36)">
+          <ellipse cx={150} cy={48} rx={44} ry={38} fill="var(--surface)" stroke="var(--border)" strokeWidth={2} />
+          <circle cx={121} cy={92} r={5} fill="var(--surface)" stroke="var(--border)" strokeWidth={2} />
+          <g transform="translate(103 4) scale(0.47)">
             <HandTop pose={{ bend: [p.b, p.b, p.b, p.b], spread: 0.3 }} />
           </g>
         </g>
@@ -555,13 +582,10 @@ export function Scene({ kind, p, at, hold = 0 }: { kind: IllustrationKind; p: P;
         <g>
           {[0, 1].map((i) => (
             <g key={i} transform={`translate(${i * 100} 0)`}>
-              <rect x={8} y={8} width={84} height={124} rx={10} fill="var(--surface)" stroke={i === Math.round(p.x) ? "var(--accent)" : "var(--border)"} strokeWidth={i === Math.round(p.x) ? 2 : 1} />
-              <g transform={`translate(${-50 + 0} ${-10}) scale(1) rotate(${i ? 25 : -20} 100 80)`}>
-                <g transform="translate(50 0) scale(0.6) translate(6 40)">
-                  <HandTop pose={{ spread: 0.4, side: i ? "palm" : "dorsal" }} mirror={i === 1} showForearm={false} />
-                </g>
+              <rect x={8} y={12} width={84} height={116} rx={12} fill="var(--surface)" stroke="var(--border)" strokeWidth={1.5} />
+              <g transform={`translate(50 74) rotate(${i ? 25 : -20}) scale(0.72) translate(-108 -78)`}>
+                <HandTop pose={{ spread: 0.4, side: i ? "palm" : "dorsal" }} mirror={i === 1} showForearm={false} />
               </g>
-              <text x={50} y={124} textAnchor="middle" fontSize={12} fontWeight={600} fill="var(--muted)">?</text>
             </g>
           ))}
         </g>
@@ -569,57 +593,44 @@ export function Scene({ kind, p, at, hold = 0 }: { kind: IllustrationKind; p: P;
     case "mirror":
       return (
         <g>
-          <g transform="translate(-50 14) scale(0.82)" opacity={0.35}>
-            <HandTop pose={{ spread: 0.3 }} />
+          <g transform="translate(-50 14) scale(0.82)" opacity={0.45}>
+            <HandTop pose={{ spread: 0.3 }} tone="none" />
           </g>
-          <rect x={97} y={10} width={6} height={124} rx={2} fill="var(--info-soft)" stroke="var(--info)" />
+          <rect x={97} y={10} width={6} height={122} rx={3} fill="var(--info-soft)" stroke="var(--info)" />
           <g transform="translate(86 14) scale(0.82)">
-            <HandTop pose={{ spread: 0.3 + p.s * 0.8, bend: [0, 0, 0, 0] }} mirror />
+            <HandTop pose={{ spread: 0.3 + p.s * 0.8 }} mirror tone="fingers" />
           </g>
-          <text x={72} y={136} fontSize={8} textAnchor="middle" fill="var(--muted)"><Tx en="L (hidden)" fr="G (cachée)" /></text>
-          <text x={122} y={136} fontSize={8} textAnchor="middle" fill="var(--muted)"><Tx en="R" fr="D" /></text>
         </g>
       );
     case "functional":
     case "functional-grip":
-      return (
-        <g>
-          <g transform="translate(-30 0)">
-            <HandTop pose={{ spread: 0.2, bend: [0.4 * p.x, 0.4 * p.x, 0.4 * p.x, 0.4 * p.x], thumbT: 0.4 * p.x }} />
-          </g>
-          {kind === "functional" ? (
-            <g transform="translate(138 60)">
-              <rect width={34} height={44} rx={6} fill="var(--surface-2)" stroke="var(--muted)" strokeWidth={2} />
-              <path d="M34 12 q 14 0 14 12 t -14 12" fill="none" stroke="var(--muted)" strokeWidth={2} />
-            </g>
-          ) : (
-            <g transform="translate(138 40)">
-              <path d="M6 20 h36 l-4 60 h-28 z" fill="var(--surface-2)" stroke="var(--muted)" strokeWidth={2} />
-              <path d="M14 20 q 10 -18 20 0" fill="none" stroke="var(--muted)" strokeWidth={2} />
-            </g>
-          )}
-        </g>
-      );
     case "grip":
     case "putty": {
-      const g = p.g;
+      // Looking down on the object as the fingers close around it.
+      const g = p.g ?? p.x;
+      const cup = kind === "functional" || kind === "functional-grip";
+      const curl = { mcp: 30 + 18 * g, pip: 38 + 24 * g, dip: 22 + 14 * g };
       return (
-        <g>
-          <FingerSide p={{ mcp: 42 + 14 * g, pip: 58 + 12 * g, dip: 34 + 6 * g }}>
-            {kind === "grip" ? (
-              <ellipse cx={108 - 3 * g} cy={86 - g} rx={21 - 3 * g} ry={19 - g} fill="var(--chart-3)" />
+        <OwnView>
+          <SideHand fingers={same(curl)} active={ALL} thumbActive thumbPath={[[69, 83], [76, 99], lerpPt([86, 114], [91, 109], g)]}>
+            {cup ? (
+              <g fill="var(--surface-2)" stroke="var(--muted)" strokeWidth={2.5}>
+                {kind === "functional" && <path d="M 104 108 q 0 20 -14 20 q -12 0 -10 -20" fill="none" strokeWidth={5} />}
+                <circle cx={98} cy={88} r={21} />
+                <circle cx={98} cy={88} r={15.5} fill="none" strokeWidth={1.5} />
+              </g>
             ) : (
-              <path d={`M 84 ${80 + 2 * g} q 20 ${-14 + 8 * g} 42 0 q 6 24 -20 26 q -30 -2 -22 -26 z`} fill="var(--chart-2)" />
+              <ellipse cx={99} cy={86} rx={kind === "putty" ? 22 - 2 * g : 19 - 2 * g} ry={kind === "putty" ? 17 + 2 * g : 19 - g} fill="var(--surface-2)" stroke="var(--muted)" strokeWidth={2.5} />
             )}
-          </FingerSide>
-        </g>
+          </SideHand>
+        </OwnView>
       );
     }
     case "finger-resistance":
       return (
         <g>
-          <HandTop pose={{ spread: 0.3 + p.s * 1.1, thumbT: 0.3 }} />
-          <ellipse cx={104} cy={50} rx={24 + p.s * 10} ry={6} fill="none" stroke="var(--chart-3)" strokeWidth={3} />
+          <HandTop pose={{ spread: 0.3 + p.s * 1.1, thumbT: 0.3 }} tone="fingers" />
+          <ellipse cx={104} cy={50} rx={24 + p.s * 10} ry={6} fill="none" stroke="var(--muted)" strokeWidth={3} />
         </g>
       );
     default:
@@ -640,7 +651,6 @@ export function HandIllustration({ kind, className, controls = false, size = "md
   const frames = FRAMES[kind] ?? [{ p: {} }];
   const [idx, setIdx] = useState(still ? keyFrame(kind, frames.length) : 0);
   const [phase, setPhase] = useState(0); // 0..1 linear progress of the move to the next frame
-  const [hold, setHold] = useState(0); // 0..1 progress of the pause on this frame
   const phaseRef = useRef(0);
   const [playing, setPlaying] = useState(true);
   const effectivePlaying = !still && (playingProp ?? true) && playing;
@@ -651,26 +661,25 @@ export function HandIllustration({ kind, className, controls = false, size = "md
 
   useEffect(() => {
     if (!effectivePlaying || frames.length < 2) return;
-    const HOLD = 1200;
-    const MOVE = 1500;
+    const HOLD = 1800; // long enough to look at each position
+    const MOVE_MS = 1700;
     let raf = 0;
     // Resume in the middle of a move rather than jumping back to its start.
-    let start = performance.now() - (phaseRef.current > 0 ? HOLD + phaseRef.current * MOVE : 0);
+    let start = performance.now() - (phaseRef.current > 0 ? HOLD + phaseRef.current * MOVE_MS : 0);
     let i = idx;
-    const show = (ph: number, ho: number) => {
+    const show = (ph: number) => {
       phaseRef.current = ph;
       setPhase(ph);
-      setHold(ho);
     };
     const tick = (now: number) => {
       const wait = frames[i].label || frames.every((x) => !x.label) ? HOLD : 150; // in-between positions barely pause
       const el = now - start;
-      if (el < wait) show(0, Math.max(0, el) / wait);
-      else if (el < wait + MOVE) show((el - wait) / MOVE, 0);
+      if (el < wait) show(0);
+      else if (el < wait + MOVE_MS) show((el - wait) / MOVE_MS);
       else {
         i = (i + 1) % frames.length;
         setIdx(i);
-        show(0, 0);
+        show(0);
         start = now;
       }
       raf = requestAnimationFrame(tick);
@@ -702,25 +711,15 @@ export function HandIllustration({ kind, className, controls = false, size = "md
     setPlaying(false);
     phaseRef.current = 0;
     setPhase(0);
-    setHold(0);
     setIdx(steps.length ? steps[(Math.max(0, active) + dir + steps.length) % steps.length] : (cur + dir + frames.length) % frames.length);
   };
-  const h = size === "sm" ? "h-24" : size === "lg" ? "h-56 sm:h-64" : "h-40";
+  const h = size === "sm" ? "h-24" : size === "lg" ? "h-64 sm:h-72" : "h-40";
 
   return (
     <figure className={className}>
       <div className={`relative w-full ${h}`}>
-        <svg viewBox="0 0 200 140" className="h-full w-full" role="img" aria-label={label ? tl(label) : kind}>
-          <defs>
-            <marker id="arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--muted)" />
-            </marker>
-            <marker id="arrowStart" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
-              <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--muted)" />
-            </marker>
-          </defs>
-          <circle cx={100} cy={70} r={66} fill="var(--hand-stage)" />
-          <Scene kind={kind} p={p} at={still ? undefined : at} hold={hold} />
+        <svg viewBox={frameOf(kind)} className="h-full w-full" role="img" aria-label={label ? tl(label) : kind}>
+          <Scene kind={kind} p={p} at={still ? undefined : at} />
         </svg>
       </div>
       {(controls || label) && size !== "sm" && (

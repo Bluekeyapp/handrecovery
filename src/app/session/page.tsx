@@ -346,7 +346,7 @@ export default function SessionPage() {
         <p className="text-sm text-muted">{tl(ex.area)}</p>
 
         <div className="card my-3 p-2">
-          <HandIllustration kind={ex.illustration} size="lg" playing={!s.paused && s.phase !== "rest"} />
+          <HandIllustration kind={ex.illustration} size="lg" controls playing={!s.paused && s.phase !== "rest"} />
         </div>
 
         <button type="button" onClick={() => setShowSteps((x) => !x)} className="flex items-center gap-1 text-sm font-medium text-accent">
