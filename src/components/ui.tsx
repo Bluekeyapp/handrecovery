@@ -309,7 +309,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
   // Portal to <body> so an animated/transformed ancestor never becomes the containing block.
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 bg-[#08110c]/50 backdrop-blur-[3px]" onClick={onClose} />
+      <div className="sheet-dim absolute inset-0 bg-[#08110c]/50 backdrop-blur-[3px]" onClick={onClose} />
       <div
         ref={ref}
         tabIndex={-1}

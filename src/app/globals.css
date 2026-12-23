@@ -47,8 +47,20 @@
   --safe-right: env(safe-area-inset-right, 0px);
   /* The floating tab bar sits just above the iPhone home indicator. */
   --tabbar-bottom: max(12px, calc(var(--safe-bottom) - 8px));
-  --island: #06160e; /* green-black behind the clock and Dynamic Island, the same in both themes */
+  --island: var(--bg); /* behind the clock and Dynamic Island: always the colour of what is below it */
   color-scheme: light;
+}
+
+/* The top follows whatever covers the page: dimmed behind a pop-up, green on the rest screen. */
+:root:has(.sheet-dim) {
+  --island: color-mix(in srgb, var(--bg), #08110c 50%);
+}
+:root:has(.rest-screen) {
+  --island: #1a6641;
+}
+/* Home Screen copies installed with the old status bar setting: the clock is always white there. */
+:root.old-top:not(.dark) {
+  --island: #06160e;
 }
 
 /* iPhone and iPad only. WebKit takes the colour of the top edge from a fixed element there, but skips
@@ -196,7 +208,7 @@ h3 {
 /* Full-screen rest / hold moments in the session player. */
 .rest-screen {
   color: #fff;
-  background: radial-gradient(120% 80% at 50% 0%, #1a6641, #0a1610 75%);
+  background: linear-gradient(180deg, #1a6641 var(--top-strip), #0a1610 75%);
 }
 
 .bar-track {

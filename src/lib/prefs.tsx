@@ -42,24 +42,37 @@ function readPrefs(): Prefs {
 function applyTheme(theme: Theme) {
   const dark = theme === "dark" || (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   document.documentElement.classList.toggle("dark", dark);
+  // Browser bar colour (older iOS, Android). Same values as --bg in globals.css.
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", dark ? "#0E1310" : "#F7FAF8"));
 }
 
 export function PrefsProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState<Prefs>({ lang: "fr", theme: "system" });
 
+  // Until the saved choice is read, the script in layout.tsx has already set the right theme: leave it alone.
+  const [loaded, setLoaded] = useState(false);
+
   useEffect(() => {
     setPrefs(readPrefs());
+    setLoaded(true);
   }, []);
 
   useEffect(() => {
+    if (!loaded) return;
     applyTheme(prefs.theme);
     document.documentElement.lang = prefs.lang;
-    if (prefs.theme !== "system") return;
+    // The phone can switch light/dark while the app is asleep in the background, so check again on return.
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const fn = () => applyTheme("system");
+    const fn = () => applyTheme(prefs.theme);
     mq.addEventListener("change", fn);
-    return () => mq.removeEventListener("change", fn);
-  }, [prefs]);
+    document.addEventListener("visibilitychange", fn);
+    window.addEventListener("pageshow", fn);
+    return () => {
+      mq.removeEventListener("change", fn);
+      document.removeEventListener("visibilitychange", fn);
+      window.removeEventListener("pageshow", fn);
+    };
+  }, [prefs, loaded]);
 
   const save = useCallback((p: Prefs) => {
     setPrefs(p);

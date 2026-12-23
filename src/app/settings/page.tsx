@@ -18,6 +18,7 @@ import { Button, Card, CardTitle, Field, Input, Modal, Notice, NumberInput, Page
 function ScreenInfo() {
   const { t } = usePrefs();
   const [info, setInfo] = useState("");
+  const [oldTop, setOldTop] = useState(false);
   useEffect(() => {
     const read = () => {
       const p = document.createElement("div");
@@ -27,17 +28,28 @@ function ScreenInfo() {
       const app = window.matchMedia("(display-mode: standalone)").matches;
       setInfo(`${app ? "app" : "web"} · ${window.innerWidth}×${window.innerHeight} / ${window.screen.width}×${window.screen.height} · ${parseFloat(c.paddingTop)}/${parseFloat(c.paddingBottom)}`);
       p.remove();
+      setOldTop(document.documentElement.classList.contains("old-top"));
     };
     read();
     window.addEventListener("resize", read);
     return () => window.removeEventListener("resize", read);
   }, []);
   return (
+    <>
+    {oldTop && (
+      <Notice>
+        {t(
+          "To make the top of the screen follow light and dark mode, the app must be added to the Home Screen again. First download a backup above (tick photos if you want to keep them) and check it is in Files: removing the app erases its data. Then remove the app, open the link in Safari, Share → Add to Home Screen, and restore the backup here.",
+          "Pour que le haut de l'écran suive le mode clair ou sombre, l'application doit être ajoutée de nouveau à l'écran d'accueil. Téléchargez d'abord une sauvegarde ci-dessus (cochez les photos si vous voulez les garder) et vérifiez qu'elle est dans Fichiers : supprimer l'application efface ses données. Ensuite, supprimez l'application, ouvrez le lien dans Safari, Partager → Sur l'écran d'accueil, puis restaurez la sauvegarde ici.",
+        )}
+      </Notice>
+    )}
     <p className="tabular mt-4 text-center text-xs text-muted">
       {t("Version", "Version")} {process.env.NEXT_PUBLIC_BUILD} UTC
       <br />
       {t("Screen", "Écran")} : {info}
     </p>
+    </>
   );
 }
 

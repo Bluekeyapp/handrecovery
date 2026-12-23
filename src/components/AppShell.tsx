@@ -185,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
           {moreOpen && (
             <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t("More", "Plus")}>
-              <div className="absolute inset-0 bg-[#08110c]/50 backdrop-blur-[3px]" onClick={() => setMoreOpen(false)} />
+              <div className="sheet-dim absolute inset-0 bg-[#08110c]/50 backdrop-blur-[3px]" onClick={() => setMoreOpen(false)} />
               <div className="animate-in absolute inset-x-0 bottom-0 mx-auto max-h-[calc(100dvh-var(--top-strip)-8px)] max-w-[560px] overflow-y-auto rounded-t-[28px] border border-border bg-bg p-[18px] pb-[calc(18px+var(--safe-bottom))] shadow-[var(--shadow-lg)]">
                 <div className="mb-3 flex items-center justify-between">
                   <span className="text-[1.2rem] font-bold tracking-[-0.03em]">{t("More", "Plus")}</span>
