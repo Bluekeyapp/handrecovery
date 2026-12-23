@@ -12,14 +12,16 @@ import { todayISO, formatDate } from "@/lib/dates";
 import { Badge, Button, Card, CardTitle, cn, Field, Modal, Notice, Segmented, Textarea } from "./ui";
 
 export function AlertsPanel({ alerts, compact }: { alerts: Alert[]; compact?: boolean }) {
-  const { t, tl } = usePrefs();
+  const { t, tl, lang } = usePrefs();
   if (!alerts.length) return null;
+  // A sign from an earlier day says so, since it stays visible for 3 days.
+  const title = (a: Alert) => (a.date === todayISO() ? tl(a.title) : `${tl(a.title)} (${formatDate(a.date, lang, { day: "numeric", month: "short" })})`);
   const urgent = alerts.filter((a) => a.level === "urgent");
   const caution = alerts.filter((a) => a.level === "caution");
   return (
     <div className="space-y-2">
       {urgent.length > 0 && (
-        <Notice tone="danger" icon={<OctagonAlert size={20} className="text-danger" />} title={urgent.map((a) => tl(a.title)).join(" · ")}>
+        <Notice tone="danger" icon={<OctagonAlert size={20} className="text-danger" />} title={urgent.map(title).join(" · ")}>
           {[...new Map(urgent.map((a) => [a.body.en, a.body])).values()].map((b) => (
             <p key={b.en} className="mt-1 first:mt-0">
               {tl(b)}
@@ -31,7 +33,7 @@ export function AlertsPanel({ alerts, compact }: { alerts: Alert[]; compact?: bo
         <Notice
           tone="warn"
           icon={<AlertTriangle size={20} className="text-warn" />}
-          title={caution.map((a) => tl(a.title)).join(" · ")}
+          title={caution.map(title).join(" · ")}
           action={
             !compact && !urgent.length && (
               <Link href="/session/" className="text-sm font-semibold text-warn underline underline-offset-2">

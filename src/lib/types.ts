@@ -139,7 +139,11 @@ export interface PhaseState {
   history: PhaseChange[];
 }
 
+/** The hand being rehabilitated. */
+export type Side = "left" | "right";
+
 export interface Profile {
+  hand: Side;
   displayName: string;
   accidentDate: string;
   surgeryDate: string;
@@ -188,7 +192,7 @@ export interface FingerSet<T> {
 export interface Measurement {
   id?: number;
   date: string;
-  hand: "left";
+  hand: Side;
   fist: "full" | "partial" | "unable" | null;
   /** fingertip-to-distal-palmar-crease distance, cm (null = not measured) */
   tipToPalm: FingerSet<number | null>;
@@ -324,9 +328,12 @@ export interface ReminderSlot {
 
 export interface Reminders {
   enabled: boolean;
-  morning: ReminderSlot;
-  afternoon: ReminderSlot;
-  evening: ReminderSlot;
+  /** On/off per session of the routine; the times always come from the routine itself. */
+  sessions?: boolean[];
+  /** Older versions kept their own times here. Only read to keep a reminder the person had turned off. */
+  morning?: ReminderSlot;
+  afternoon?: ReminderSlot;
+  evening?: ReminderSlot;
   weeklyMeasurement: ReminderSlot & { weekday: number };
   appointments: { enabled: boolean; hoursBefore: number };
   assessment: { enabled: boolean; everyDays: number; time: string };

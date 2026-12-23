@@ -45,7 +45,9 @@ function keyFrame(kind: IllustrationKind) {
 }
 
 export function HandIllustration({ kind, className, controls = false, size = "md", playing: playingProp, still = false }: { kind: IllustrationKind; className?: string; controls?: boolean; size?: "sm" | "md" | "lg"; playing?: boolean; still?: boolean }) {
-  const { tl, t } = usePrefs();
+  const { tl, t, hand } = usePrefs();
+  // The scene is built for a left hand; its mirror image is the same view of a right hand.
+  const flip = hand === "right" && kind !== "laterality";
   const frames = FRAMES[kind];
   const main = useRef<HTMLCanvasElement>(null);
   const second = useRef<HTMLCanvasElement>(null);
@@ -174,7 +176,7 @@ export function HandIllustration({ kind, className, controls = false, size = "md
   };
   const onMove = (e: PointerEvent) => {
     if (drag.current === null) return;
-    yaw.current -= (e.clientX - drag.current) * 0.7;
+    yaw.current -= (e.clientX - drag.current) * (flip ? -0.7 : 0.7);
     drag.current = e.clientX;
     if (Math.abs(yaw.current) > 4) setTurned(true);
     draw();
@@ -202,6 +204,7 @@ export function HandIllustration({ kind, className, controls = false, size = "md
         onPointerUp={onUp}
         onPointerCancel={onUp}
       >
+        <div className={`h-full w-full ${flip && state !== "failed" ? "-scale-x-100" : ""}`}>
         {state === "failed" ? (
           <p className="grid h-full place-items-center px-3 text-center text-xs text-muted">{size === "sm" ? "—" : t("This device can't show the 3D hand. Follow the written steps.", "Cet appareil ne peut pas afficher la main en 3D. Suivez les étapes écrites.")}</p>
         ) : kind === "mirror" || kind === "laterality" ? (
@@ -220,6 +223,7 @@ export function HandIllustration({ kind, className, controls = false, size = "md
         ) : (
           <canvas ref={main} className={cv} />
         )}
+        </div>
         {canTurn && turned && (
           <button type="button" onClick={resetTurn} onPointerDown={(e) => e.stopPropagation()} className="absolute right-0 top-0 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold">
             {t("Reset view", "Vue de départ")}

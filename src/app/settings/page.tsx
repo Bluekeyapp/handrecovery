@@ -6,11 +6,12 @@ import { Bell, CalendarPlus, Database, Download, Languages, Lock, Shield, Trash2
 import { usePrefs } from "@/lib/prefs";
 import { useKV } from "@/lib/hooks";
 import { clearSampleData, deleteAllData, getDB } from "@/lib/db";
-import { exportBackup, importBackup, validateBackup, downloadText } from "@/lib/backup";
-import { buildICS, showNotification } from "@/lib/reminders";
+import { downloadBackup, importBackup, validateBackup, downloadText } from "@/lib/backup";
+import { buildICS, sessionReminders, showNotification } from "@/lib/reminders";
+import Link from "next/link";
 import { loadSampleData } from "@/lib/sample";
-import { todayISO } from "@/lib/dates";
-import type { Profile, ReminderSlot, Reminders } from "@/lib/types";
+import { formatDate, toISODate, todayISO } from "@/lib/dates";
+import type { Profile, Reminders } from "@/lib/types";
 import { Disclaimer } from "@/components/Disclaimer";
 import { Button, Card, CardTitle, Field, Input, Modal, Notice, NumberInput, PageHeader, Segmented, Select, Switch, Textarea, useToast } from "@/components/ui";
 
@@ -105,13 +106,17 @@ function ProfileCard() {
     if (loaded) setP(profile);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded]);
-  const field = (k: keyof Profile, label: string, multiline = false) => (
+  const other = p.hand === "right" ? t("left hand", "main gauche") : t("right hand", "main droite");
+  const field = (k: Exclude<keyof Profile, "hand">, label: string, multiline = false) => (
     <Field label={label}>{multiline ? <Textarea value={p[k]} onChange={(e) => setP({ ...p, [k]: e.target.value })} /> : <Input value={p[k]} onChange={(e) => setP({ ...p, [k]: e.target.value })} />}</Field>
   );
   return (
     <Card>
       <CardTitle icon={<User size={18} />}>{t("Medical profile", "Profil médical")}</CardTitle>
       <div className="space-y-3">
+        <Field label={t("Hand being rehabilitated", "Main rééduquée")}>
+          <Segmented value={p.hand} onChange={(hand) => setP({ ...p, hand })} ariaLabel={t("Hand", "Main")} options={[{ value: "left", label: t("Left hand", "Main gauche") }, { value: "right", label: t("Right hand", "Main droite") }]} />
+        </Field>
         {field("displayName", t("Name (optional, shown on reports)", "Nom (facultatif, affiché sur les rapports)"))}
         <div className="grid grid-cols-2 gap-3">
           <Field label={t("Accident date", "Date de l'accident")}>
@@ -121,14 +126,14 @@ function ProfileCard() {
             <Input type="date" value={p.surgeryDate} onChange={(e) => setP({ ...p, surgeryDate: e.target.value })} />
           </Field>
         </div>
-        {field("primaryInjury", t("Primary injury (left hand)", "Blessure principale (main gauche)"), true)}
+        {field("primaryInjury", p.hand === "right" ? t("Primary injury (right hand)", "Blessure principale (main droite)") : t("Primary injury (left hand)", "Blessure principale (main gauche)"), true)}
         {field("hardware", t("Hardware", "Matériel"))}
         {field("diagnosis", t("Diagnosis", "Diagnostic"))}
         <div className="grid grid-cols-2 gap-3">
           {field("painDuringExercise", t("Pain during exercises", "Douleur pendant les exercices"))}
           {field("mechanicalBlock", t("Mechanical blockage", "Blocage mécanique"))}
         </div>
-        {field("secondaryInjury", t("Secondary injury (right hand — separate)", "Blessure secondaire (main droite — distincte)"), true)}
+        {field("secondaryInjury", `${t("Secondary injury", "Blessure secondaire")} (${other} — ${t("separate", "distincte")})`, true)}
         {field("notes", t("Notes", "Notes"), true)}
         <Button
           onClick={async () => {
@@ -151,16 +156,11 @@ function RemindersCard() {
   const [perm, setPerm] = useState<string>("default");
   useEffect(() => setPerm(typeof Notification === "undefined" ? "unsupported" : Notification.permission), []);
   const save = (patch: Partial<Reminders>) => setR({ ...r, ...patch });
-  const slot = (k: "morning" | "afternoon" | "evening", label: string) => {
-    const s = r[k] as ReminderSlot;
-    return (
-      <div className="flex items-center gap-3">
-        <div className="flex-1">
-          <Switch checked={s.enabled} onChange={(v) => save({ [k]: { ...s, enabled: v } } as Partial<Reminders>)} label={label} />
-        </div>
-        <Input type="time" className="w-32" value={s.time} disabled={!s.enabled} onChange={(e) => save({ [k]: { ...s, time: e.target.value } } as Partial<Reminders>)} aria-label={`${label} time`} />
-      </div>
-    );
+  const slots = sessionReminders(r, routine);
+  const toggleSlot = (slot: number, v: boolean) => {
+    const sessions = routine.sessionTimes.map((_, i) => r.sessions?.[i] ?? slots.find((s) => s.slot === i)?.enabled ?? true);
+    sessions[slot] = v;
+    save({ sessions });
   };
   const enable = async (v: boolean) => {
     if (v && typeof Notification !== "undefined" && Notification.permission === "default") {
@@ -177,9 +177,13 @@ function RemindersCard() {
       {perm === "denied" && <Notice tone="warn" className="my-2">{t("Notifications are blocked in your browser settings.", "Les notifications sont bloquées dans les réglages du navigateur.")}</Notice>}
       <div className={r.enabled ? "" : "pointer-events-none opacity-50"}>
         <div className="divide-y divide-border">
-          {slot("morning", t("Morning mobility routine", "Routine de mobilité du matin"))}
-          {slot("afternoon", t("Afternoon rehabilitation", "Rééducation de l'après-midi"))}
-          {slot("evening", t("Evening rehabilitation", "Rééducation du soir"))}
+          {slots.map((s) => (
+            <Switch key={s.slot} checked={s.enabled} onChange={(v) => toggleSlot(s.slot, v)} label={`${t("Session", "Séance")} ${s.slot + 1} · ${s.time}`} />
+          ))}
+          <p className="py-2.5 text-xs text-muted">
+            {t("These follow the times of your routine.", "Ces rappels suivent les horaires de votre routine.")}{" "}
+            <Link href="/routine/" className="font-semibold text-accent">{t("Change the times", "Changer les horaires")}</Link>
+          </p>
           <div className="flex flex-wrap items-center gap-3">
             <div className="flex-1">
               <Switch checked={r.weeklyMeasurement.enabled} onChange={(v) => save({ weeklyMeasurement: { ...r.weeklyMeasurement, enabled: v } })} label={t("Weekly measurements", "Mesures hebdomadaires")} />
@@ -217,8 +221,8 @@ function RemindersCard() {
       </div>
       <p className="mt-3 text-xs text-muted">
         {t(
-          "Web apps can only show notifications while open or running in the background, and iPhone requires the app to be installed on the Home Screen. For reliable reminders, also add them to your phone's calendar with the .ics file.",
-          "Les applications web ne peuvent afficher des notifications que lorsqu'elles sont ouvertes ou actives en arrière-plan, et l'iPhone exige qu'elle soit installée sur l'écran d'accueil. Pour des rappels fiables, ajoutez-les aussi à l'agenda de votre téléphone avec le fichier .ics.",
+          "After changing a time, add the reminders to your calendar again and delete the old ones there. Web apps can only show notifications while open or running in the background, and iPhone requires the app to be installed on the Home Screen. For reliable reminders, also add them to your phone's calendar with the .ics file.",
+          "Après un changement d'horaire, ajoutez de nouveau les rappels à votre agenda et supprimez-y les anciens. Les applications web ne peuvent afficher des notifications que lorsqu'elles sont ouvertes ou actives en arrière-plan, et l'iPhone exige qu'elle soit installée sur l'écran d'accueil. Pour des rappels fiables, ajoutez-les aussi à l'agenda de votre téléphone avec le fichier .ics.",
         )}
       </p>
     </Card>
@@ -228,6 +232,10 @@ function RemindersCard() {
 function DataCard({ onToast }: { onToast: (m: string) => void }) {
   const { t, lang } = usePrefs();
   const [meta] = useKV("meta");
+  const [kept, setKept] = useState<boolean | null>(null);
+  useEffect(() => {
+    navigator.storage?.persisted?.().then(setKept, () => {});
+  }, []);
   const [includeFiles, setIncludeFiles] = useState(false);
   const [importFile, setImportFile] = useState<unknown>(null);
   const [importErr, setImportErr] = useState("");
@@ -247,9 +255,8 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
             <Button
               variant="outline"
               onClick={async () => {
-                const b = await exportBackup(includeFiles);
-                downloadText(`handrecovery-backup-${todayISO()}.json`, JSON.stringify(b), "application/json");
-                onToast(t("Backup downloaded", "Sauvegarde téléchargée"));
+                await downloadBackup(includeFiles);
+                onToast(t("Backup made. Check that you can find the file.", "Sauvegarde faite. Vérifiez que vous retrouvez le fichier."));
               }}
             >
               <Download size={16} /> {t("Download backup", "Télécharger la sauvegarde")}
@@ -277,6 +284,18 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
               }}
             />
           </div>
+          <p className="mt-2 text-sm">
+            {meta.lastBackupAt
+              ? `${t("Last backup:", "Dernière sauvegarde :")} ${formatDate(toISODate(new Date(meta.lastBackupAt)), lang)} (${meta.lastBackupHadFiles ? t("with photos and documents", "avec photos et documents") : t("without photos or documents", "sans photos ni documents")})`
+              : t("No backup recorded yet.", "Aucune sauvegarde enregistrée pour l'instant.")}
+          </p>
+          {kept != null && (
+            <p className="mt-1 text-xs text-muted">
+              {kept
+                ? t("Your browser has agreed not to clear this data by itself. It can still be lost with the phone.", "Votre navigateur a accepté de ne pas effacer ces données de lui-même. Elles peuvent tout de même être perdues avec le téléphone.")
+                : t("Your browser may clear this data if the phone runs short of space, so back up regularly.", "Votre navigateur peut effacer ces données si le téléphone manque de place : sauvegardez régulièrement.")}
+            </p>
+          )}
           {importErr && <p className="mt-2 text-sm text-danger">{importErr}</p>}
           <p className="mt-2 text-xs text-muted">{t("CSV exports and the PDF report are in Recovery Reports.", "Les exports CSV et le rapport PDF sont dans Rapports.")}</p>
         </section>

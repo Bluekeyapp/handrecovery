@@ -84,7 +84,7 @@ export function generateReportPDF(r: Report): jsPDF {
   doc.setFont("helvetica", "bold").setFontSize(18).setTextColor(...TEXT).text(T("Hand rehabilitation report", "Rapport de rééducation de la main"), M, y + 2);
   y += 9;
   doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(...MUTED);
-  doc.text(clean(`${profile.displayName ? profile.displayName + " · " : ""}${T("Left hand & wrist", "Main et poignet gauches")} · ${T("Period", "Période")}: ${formatDate(from, lang)} – ${formatDate(to, lang)}`), M, y);
+  doc.text(clean(`${profile.displayName ? profile.displayName + " · " : ""}${profile.hand === "right" ? T("Right hand & wrist", "Main et poignet droits") : T("Left hand & wrist", "Main et poignet gauches")} · ${T("Period", "Période")}: ${formatDate(from, lang)} – ${formatDate(to, lang)}`), M, y);
   y += 5;
   doc.text(clean(`${T("Generated", "Généré le")} ${formatDate(new Date().toISOString().slice(0, 10), lang)} ${T("with HandRecovery (patient self-tracking app)", "avec HandRecovery (application d'auto-suivi)")}`), M, y);
   y += 6;
@@ -98,11 +98,11 @@ export function generateReportPDF(r: Report): jsPDF {
   // ---------- Background
   h2(T("Clinical background (as reported by the patient)", "Contexte clinique (déclaré par le patient)"));
   for (const s of [
-    `${T("Accident / surgery", "Accident / opération")}: ${profile.accidentDate} / ${profile.surgeryDate}`,
-    `${T("Primary injury", "Blessure principale")}: ${profile.primaryInjury}`,
-    `${T("Hardware", "Matériel")}: ${profile.hardware}`,
-    `${T("Diagnosis", "Diagnostic")}: ${profile.diagnosis}`,
-    `${T("Secondary (separate) injury", "Blessure secondaire (distincte)")}: ${profile.secondaryInjury}`,
+    (profile.accidentDate || profile.surgeryDate) && `${T("Accident / surgery", "Accident / opération")}: ${profile.accidentDate || "–"} / ${profile.surgeryDate || "–"}`,
+    `${T("Primary injury", "Blessure principale")}: ${profile.primaryInjury || T("not recorded", "non renseigné")}`,
+    profile.hardware && `${T("Hardware", "Matériel")}: ${profile.hardware}`,
+    profile.diagnosis && `${T("Diagnosis", "Diagnostic")}: ${profile.diagnosis}`,
+    profile.secondaryInjury && `${T("Secondary (separate) injury", "Blessure secondaire (distincte)")}: ${profile.secondaryInjury}`,
     profile.notes && `${T("Notes", "Notes")}: ${profile.notes}`,
   ].filter(Boolean) as string[])
     bullet(s);
@@ -194,7 +194,7 @@ export function generateReportPDF(r: Report): jsPDF {
       m.metric.label[lang],
       m.first == null ? "–" : `${fmtV(m.first, m.metric.unit)} (${m.firstDate})`,
       m.latest == null ? "–" : `${fmtV(m.latest, m.metric.unit)} (${m.latestDate})`,
-      m.direction == null ? "–" : m.direction === "same" ? T("stable (within error)", "stable (marge d'erreur)") : `${m.delta! > 0 ? "+" : ""}${m.delta} – ${m.direction === "better" ? T("more movement", "plus de mouvement") : T("less movement", "moins de mouvement")}`,
+      m.notComparable ? T("not comparable (different methods)", "non comparable (méthodes différentes)") : m.direction == null ? "–" : m.direction === "same" ? T("stable (within error)", "stable (marge d'erreur)") : `${m.delta! > 0 ? "+" : ""}${m.delta} – ${m.direction === "better" ? T("more movement", "plus de mouvement") : T("less movement", "moins de mouvement")}`,
     ]),
   );
   para(T("Self-measurements are estimates unless marked 'clinician/goniometer'. For fingertip-to-palm distance, lower values mean the fingers close further.", "Les auto-mesures sont des estimations sauf mention « clinicien/goniomètre ». Pour la distance pulpe-paume, une valeur plus basse signifie une fermeture plus complète."), 8, MUTED);

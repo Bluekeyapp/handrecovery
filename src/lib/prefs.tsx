@@ -2,7 +2,10 @@
 // UI preferences (language, theme) kept in localStorage. Medical data lives in IndexedDB.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import type { L, Lang } from "./types";
+import { useLiveQuery } from "dexie-react-hooks";
+import { getKV } from "./db";
+import { forHand } from "./side";
+import type { L, Lang, Side } from "./types";
 
 export type Theme = "light" | "dark" | "system";
 interface Prefs {
@@ -15,7 +18,9 @@ interface PrefsCtx extends Prefs {
   setTheme: (t: Theme) => void;
   /** pick the string for the current language */
   t: (en: string, fr: string) => string;
+  /** same, for exercise texts and other fixed content; left and right follow the hand being rehabilitated */
   tl: (x: L | undefined | null) => string;
+  hand: Side;
 }
 
 const Ctx = createContext<PrefsCtx | null>(null);
@@ -83,15 +88,18 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const hand = useLiveQuery(async () => (await getKV("profile")).hand, []) ?? "left";
+
   const value = useMemo<PrefsCtx>(
     () => ({
       ...prefs,
       setLang: (lang) => save({ ...prefs, lang }),
       setTheme: (theme) => save({ ...prefs, theme }),
       t: (en, fr) => (prefs.lang === "fr" ? fr : en),
-      tl: (x) => (x ? x[prefs.lang] : ""),
+      tl: (x) => (x ? forHand(x[prefs.lang], hand) : ""),
+      hand,
     }),
-    [prefs, save],
+    [prefs, save, hand],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

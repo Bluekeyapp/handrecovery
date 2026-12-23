@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowDown, ArrowUp, CalendarDays, Info, Play, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
+import { resizeSessionTimes } from "@/lib/reminders";
 import { useAlerts, useKV } from "@/lib/hooks";
 import { EXERCISES, getExercise, CATEGORY_LABEL } from "@/lib/exercises";
 import { exerciseLock } from "@/lib/safety";
@@ -15,7 +16,6 @@ import { Badge, btnClass, Button, Card, CardTitle, cn, Field, Input, Modal, Numb
 
 const DAYS_EN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAYS_FR = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
-const DEFAULT_TIMES = ["09:00", "13:00", "18:00", "21:00"];
 
 export default function RoutinePage() {
   const { t, tl, lang } = usePrefs();
@@ -36,9 +36,7 @@ export default function RoutinePage() {
     save({ items });
   };
   const setSessions = (n: number) => {
-    const times = [...routine.sessionTimes];
-    while (times.length < n) times.push(DEFAULT_TIMES[times.length] ?? "12:00");
-    save({ sessionsPerDay: n, sessionTimes: times.slice(0, n) });
+    save({ sessionsPerDay: n, sessionTimes: resizeSessionTimes(routine.sessionTimes, n) });
   };
 
   const available = EXERCISES.filter((e) => !routine.items.some((i) => i.exerciseId === e.id && i.enabled));
@@ -87,7 +85,7 @@ export default function RoutinePage() {
           <div className="mt-3 grid grid-cols-2 gap-2">
             {routine.sessionTimes.slice(0, routine.sessionsPerDay).map((tm, i) => (
               <Field key={i} label={`${t("Session", "Séance")} ${i + 1}`}>
-                <Input type="time" value={tm} onChange={(e) => save({ sessionTimes: routine.sessionTimes.map((x, j) => (j === i ? e.target.value : x)) })} />
+                <Input type="time" value={tm} onChange={(e) => e.target.value && save({ sessionTimes: routine.sessionTimes.map((x, j) => (j === i ? e.target.value : x)) })} />
               </Field>
             ))}
           </div>
@@ -105,7 +103,7 @@ export default function RoutinePage() {
           </Field>
           <div className="mt-4 rounded-[var(--radius-sm)] bg-surface-2 p-3 text-xs text-muted">
             <Info size={14} className="mr-1 inline" />
-            {t("Reminders for these sessions can be set in Settings → Reminders.", "Les rappels de ces séances se règlent dans Réglages → Rappels.")}
+            {t("Reminders follow these times (Settings → Reminders). If you added them to your calendar, add them again after a change.", "Les rappels suivent ces horaires (Réglages → Rappels). Si vous les avez ajoutés à votre agenda, ajoutez-les de nouveau après un changement.")}
           </div>
         </Card>
 

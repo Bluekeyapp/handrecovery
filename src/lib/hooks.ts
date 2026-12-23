@@ -24,7 +24,8 @@ export function useSessions(): SessionLog[] | undefined {
 
 export function useAlerts() {
   const symptoms = useSymptoms();
-  return useMemo(() => (symptoms ? evaluateAlerts(symptoms, todayISO()) : []), [symptoms]);
+  const sessions = useSessions();
+  return useMemo(() => (symptoms && sessions ? evaluateAlerts(symptoms, todayISO(), sessions) : []), [symptoms, sessions]);
 }
 
 export function useHasSample(): boolean {

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Activity, CalendarCheck, Dumbbell, FileText, FolderHeart, Hand, LayoutDashboard, Menu, Ruler, Settings, WifiOff, X } from "lucide-react";
+import { Activity, CalendarCheck, ListChecks, Dumbbell, FileText, FolderHeart, Hand, LayoutDashboard, Menu, Ruler, Settings, WifiOff, X } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { usePrefs } from "@/lib/prefs";
 import { ensureInitialised, getDB, getKV, clearSampleData } from "@/lib/db";
@@ -14,6 +14,7 @@ import { LogoMark } from "./Logo";
 import { Onboarding } from "./Onboarding";
 import { computeDueReminders, filterUnfired, markFired, showNotification } from "@/lib/reminders";
 import { todayISO } from "@/lib/dates";
+import { protectStorage } from "@/lib/backup";
 
 type NavItem = { href: string; icon: typeof Hand; en: string; fr: string; sen?: string; sfr?: string; tab?: boolean };
 // Floating tab bar (Elo Fitness style) shows the four everyday sections; the rest live under "Plus".
@@ -23,6 +24,7 @@ const NAV: NavItem[] = [
   { href: "/symptoms/", icon: Activity, en: "Pain & Symptoms", fr: "Douleur et symptômes", sen: "Pain", sfr: "Douleur", tab: true },
   { href: "/mobility/", icon: Ruler, en: "Mobility Tracking", fr: "Suivi de mobilité", sen: "Progress", sfr: "Progrès", tab: true },
   { href: "/routine/", icon: CalendarCheck, en: "Daily Routine", fr: "Routine du jour" },
+  { href: "/history/", icon: ListChecks, en: "My sessions", fr: "Mes séances" },
   { href: "/strength/", icon: Dumbbell, en: "Strength & Equipment", fr: "Force et équipement" },
   { href: "/reports/", icon: FileText, en: "Recovery Reports", fr: "Rapports" },
   { href: "/records/", icon: FolderHeart, en: "Medical Records", fr: "Dossier médical" },
@@ -158,6 +160,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       window.removeEventListener("offline", off);
     };
   }, []);
+
+  // Once the app is really in use, ask the browser to keep its data.
+  const started = !!meta?.disclaimerAcceptedAt;
+  useEffect(() => {
+    if (started) protectStorage();
+  }, [started]);
 
   useEffect(() => setMoreOpen(false), [path]);
   useAppUpdate(path);

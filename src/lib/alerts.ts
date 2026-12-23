@@ -1,7 +1,7 @@
 // Symptom alerts. These rules describe CHANGES in what the user recorded. They never
 // diagnose a cause and never suggest increasing exercise intensity.
 
-import type { Alert, L, SymptomLog } from "./types";
+import type { Alert, L, SessionLog, SymptomLog } from "./types";
 import { addDays } from "./dates";
 
 const l = (en: string, fr: string): L => ({ en, fr });
@@ -34,49 +34,72 @@ const avg = (xs: (number | null | undefined)[]): number | null => {
   return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
 };
 
+/** Biggest rise in pain within one session. The daily entry is used only when no session explains it. */
+function painRise(day: SymptomLog, sessions: SessionLog[]): number {
+  const rises = sessions.flatMap((s) => (s.painBefore != null && s.painAfter != null ? [s.painAfter - s.painBefore] : []));
+  const afters = sessions.flatMap((s) => (s.painAfter != null ? [s.painAfter] : []));
+  // A daily value above every session was typed in by hand: it must still count.
+  const byHand = !afters.length || (day.painAfter ?? 0) > Math.max(...afters);
+  if (byHand && day.painBefore != null && day.painAfter != null) rises.push(day.painAfter - day.painBefore);
+  return Math.max(0, ...rises);
+}
+
 /**
  * Evaluate alerts against the most recent log (within the last 3 days of `today`).
- * `logs` may be in any order.
+ * `logs` may be in any order. `sessions` give each session's own pain before and after:
+ * the daily entry merges the whole day, so it cannot tell which session raised the pain.
  */
-export function evaluateAlerts(logs: SymptomLog[], today: string): Alert[] {
+export function evaluateAlerts(logs: SymptomLog[], today: string, allSessions: SessionLog[] = []): Alert[] {
   // Once anything real has been recorded, sample entries must never influence (or hide) an alert.
   const real = logs.filter((s) => !s.sample);
   const sorted = [...(real.length ? real : logs)].sort((a, b) => a.date.localeCompare(b.date));
+  const sessions = allSessions.filter((s) => (real.length ? !s.sample : true));
   const latest = sorted[sorted.length - 1];
   if (!latest || latest.date < addDays(today, -3)) return [];
   const prior = sorted.filter((s) => s.date < latest.date && s.date >= addDays(latest.date, -14));
   const prior7 = prior.filter((s) => s.date >= addDays(latest.date, -7));
   const alerts: Alert[] = [];
-  const push = (id: string, level: Alert["level"], title: L, body: L) => alerts.push({ id, level, title, body, date: latest.date });
+  const push = (id: string, level: Alert["level"], title: L, body: L, date = latest.date) => alerts.push({ id, level, title, body, date });
 
   // --- Urgent: possible tendon problem or infection around the plate. 
   // Warning signs stay visible for 3 days: saving a session creates a new, blank daily entry,
   // which must not silence a sign recorded the day before.
   const recent = sorted.filter((s) => s.date >= addDays(latest.date, -2));
-  if (recent.some((s) => s.tendonSigns)) push("tendon", "urgent", l("Possible tendon warning sign recorded", "Signe d'alerte possible d'un tendon enregistré"), TENDON);
-  if (recent.some((s) => s.infectionSigns)) push("infection", "urgent", l("Possible sign of infection recorded", "Signe possible d'infection enregistré"), INFECTION);
+  /** Most recent of the last 3 days on which something was recorded. */
+  const dayOf = (test: (s: SymptomLog) => boolean) => [...recent].reverse().find(test)?.date;
+  if (recent.some((s) => s.tendonSigns)) push("tendon", "urgent", l("Possible tendon warning sign recorded", "Signe d'alerte possible d'un tendon enregistré"), TENDON, dayOf((s) => !!s.tendonSigns));
+  if (recent.some((s) => s.infectionSigns)) push("infection", "urgent", l("Possible sign of infection recorded", "Signe possible d'infection enregistré"), INFECTION, dayOf((s) => !!s.infectionSigns));
 
   const baseline = prior7.filter((s) => s.date < addDays(latest.date, -2));
   // --- Urgent: new neurological symptoms
   const newNumb = recent.some((s) => s.numbness) && !baseline.some((s) => s.numbness);
   const newWeak = recent.some((s) => s.weakness) && !baseline.some((s) => s.weakness);
   if (newNumb || newWeak) {
-    push("neuro", "urgent", l("New numbness or weakness recorded", "Nouvel engourdissement ou faiblesse enregistré"), SEEK);
+    push("neuro", "urgent", l("New numbness or weakness recorded", "Nouvel engourdissement ou faiblesse enregistré"), SEEK, dayOf((s) => (newNumb && s.numbness) || (newWeak && s.weakness)));
   }
   // --- Urgent: new colour / temperature change
   const newColour = recent.some((s) => s.colourChange) && !baseline.some((s) => s.colourChange);
   const newTemp = recent.some((s) => s.temperatureChange) && !baseline.some((s) => s.temperatureChange);
   if (newColour || newTemp) {
-    push("colour-temp", "urgent", l("New colour or temperature change recorded", "Nouveau changement de couleur ou de température enregistré"), SEEK);
+    push("colour-temp", "urgent", l("New colour or temperature change recorded", "Nouveau changement de couleur ou de température enregistré"), SEEK, dayOf((s) => (newColour && s.colourChange) || (newTemp && s.temperatureChange)));
   }
   // --- Urgent: severe pain or severe swelling
-  const maxPain = Math.max(latest.painBefore ?? 0, latest.painAfter ?? 0, latest.painMorning ?? 0);
+  const highestPain = (s: SymptomLog) =>
+    Math.max(s.painBefore ?? 0, s.painAfter ?? 0, s.painMorning ?? 0, ...sessions.filter((x) => x.date === s.date).flatMap((x) => [x.painBefore ?? 0, x.painAfter ?? 0]));
+  const maxPain = highestPain(latest);
   const prevSwell = avg(prior7.map((s) => s.swelling));
-  if (maxPain >= 9) {
-    push("severe-pain", "urgent", l("Severe pain recorded", "Douleur intense enregistrée"), SEEK);
+  const severeDay = dayOf((s) => highestPain(s) >= 9);
+  if (severeDay) {
+    push("severe-pain", "urgent", l("Severe pain recorded", "Douleur intense enregistrée"), SEEK, severeDay);
   }
-  if (latest.swelling === 3 && (prevSwell === null || prevSwell <= 2)) {
-    push("rapid-swelling", "urgent", l("Marked increase in swelling", "Nette augmentation du gonflement"), SEEK);
+  // Each day is compared with the week before it.
+  const swollenDay = dayOf((s) => {
+    if (s.swelling !== 3) return false;
+    const usual = avg(sorted.filter((x) => x.date < s.date && x.date >= addDays(s.date, -7)).map((x) => x.swelling));
+    return usual === null || usual <= 2;
+  });
+  if (swollenDay) {
+    push("rapid-swelling", "urgent", l("Marked increase in swelling", "Nette augmentation du gonflement"), SEEK, swollenDay);
   }
 
   // --- Caution: pain well above this person's own recent level
@@ -86,13 +109,14 @@ export function evaluateAlerts(logs: SymptomLog[], today: string): Alert[] {
   }
 
   // --- Caution: pain flare after exercise
-  if (latest.painAfter != null && latest.painBefore != null && latest.painAfter - latest.painBefore >= 3) {
+  const jump = painRise(latest, sessions.filter((s) => s.date === latest.date));
+  if (jump >= 3) {
     push(
       "pain-jump",
       "caution",
       l(
-        `Pain rose by ${latest.painAfter - latest.painBefore} points during exercise`,
-        `La douleur a augmenté de ${latest.painAfter - latest.painBefore} points pendant l'exercice`,
+        `Pain rose by ${jump} points during exercise`,
+        `La douleur a augmenté de ${jump} points pendant l'exercice`,
       ),
       REDUCE,
     );

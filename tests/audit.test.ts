@@ -84,7 +84,7 @@ describe("calendar export", () => {
     const now = new Date();
     const other = (now.getDay() + 3) % 7;
     const ics = buildICS(DEFAULT_REMINDERS, { ...DEFAULT_ROUTINE, days: [other] }, [{ id: 1, date: "2099-01-05", time: "10:00", clinician: "X", kind: "", location: "", notes: "" }], (en) => en);
-    const d = /UID:morning@[\s\S]*?DTSTART:(\d{4})(\d\d)(\d\d)T/.exec(ics)!;
+    const d = /UID:session-1@[\s\S]*?DTSTART:(\d{4})(\d\d)(\d\d)T/.exec(ics)!;
     expect(new Date(+d[1], +d[2] - 1, +d[3]).getDay()).toBe(other);
     expect(ics).toContain("TRIGGER:-PT24H");
   });

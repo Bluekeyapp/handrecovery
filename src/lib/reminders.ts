@@ -21,6 +21,23 @@ function minutesOf(time: string): number {
   return (h || 0) * 60 + (m || 0);
 }
 
+/** Changes the number of sessions. A new one gets a time of its own, and the day stays in order. */
+export function resizeSessionTimes(current: string[], n: number): string[] {
+  const times = current.slice(0, n);
+  for (const x of ["09:00", "18:00", "14:00", "20:30", "11:30"]) if (times.length < n && !times.includes(x)) times.push(x);
+  return times.length > current.length ? times.sort() : times;
+}
+
+/** One reminder per scheduled session, always at the time set in the routine. */
+export function sessionReminders(r: Reminders, routine: Routine): { slot: number; time: string; enabled: boolean }[] {
+  return routine.sessionTimes.slice(0, routine.sessionsPerDay).flatMap((time, slot) => {
+    if (!/^\d{2}:\d{2}$/.test(time)) return [];
+    // Before reminders followed the routine, morning and evening were on unless the person turned them off.
+    const old = minutesOf(time) < 12 * 60 ? r.morning : minutesOf(time) >= 17 * 60 ? r.evening : undefined;
+    return [{ slot, time, enabled: r.sessions?.[slot] ?? old?.enabled ?? true }];
+  });
+}
+
 export function computeDueReminders(
   now: Date,
   r: Reminders,
@@ -37,22 +54,15 @@ export function computeDueReminders(
   const inWindow = (time: string) => nowMin >= minutesOf(time) && nowMin - minutesOf(time) <= WINDOW_MIN;
   const routineDay = routine.days.includes(now.getDay());
 
-  const slots: [keyof Pick<Reminders, "morning" | "afternoon" | "evening">, string, string][] = [
-    ["morning", "Morning mobility routine", "Routine de mobilité du matin"],
-    ["afternoon", "Afternoon rehabilitation", "Rééducation de l'après-midi"],
-    ["evening", "Evening rehabilitation", "Rééducation du soir"],
-  ];
-  for (const [k, en, fr] of slots) {
-    const s = r[k];
+  for (const s of sessionReminders(r, routine)) {
     if (!s.enabled || !routineDay || !inWindow(s.time)) continue;
-    // skip if a session was already logged within 2 hours before the reminder time
+    // skip if this session is done, or an extra one was started within the last hour or so
     const already = sessionsToday.some((x) => {
       const d = new Date(x.startedAt);
-      const m = d.getHours() * 60 + d.getMinutes();
-      return m >= minutesOf(s.time) - 120;
+      return x.slot === s.slot || (x.slot < 0 && d.getHours() * 60 + d.getMinutes() >= minutesOf(s.time) - 60);
     });
     if (already) continue;
-    due.push({ key: `${today}:${k}`, title: t(en, fr), body: t("Gentle, within a comfortable range. Skip or reduce if you are in a flare.", "En douceur, dans une amplitude confortable. Allégez ou sautez en cas de poussée.") });
+    due.push({ key: `${today}:session${s.slot}:${s.time}`, title: `${t("Rehab session", "Séance de rééducation")} ${s.slot + 1} · ${s.time}`, body: t("Gentle, within a comfortable range. Skip or reduce if you are in a flare.", "En douceur, dans une amplitude confortable. Allégez ou sautez en cas de poussée.") });
   }
 
   const wm = r.weeklyMeasurement;
@@ -141,9 +151,9 @@ export function buildICS(r: Reminders, routine: Routine, appointments: Appointme
   };
   const desc = t("Gentle, within a comfortable range. Reduce or skip if in a flare.", "En douceur, dans une amplitude confortable. Allégez ou sautez en cas de poussée.");
   if (days) {
-    if (r.morning.enabled) ev("morning", localDT(start, r.morning.time), t("HandRecovery – morning mobility", "HandRecovery – mobilité du matin"), desc, `FREQ=WEEKLY;BYDAY=${days}`);
-    if (r.afternoon.enabled) ev("afternoon", localDT(start, r.afternoon.time), t("HandRecovery – afternoon rehabilitation", "HandRecovery – rééducation de l'après-midi"), desc, `FREQ=WEEKLY;BYDAY=${days}`);
-    if (r.evening.enabled) ev("evening", localDT(start, r.evening.time), t("HandRecovery – evening rehabilitation", "HandRecovery – rééducation du soir"), desc, `FREQ=WEEKLY;BYDAY=${days}`);
+    for (const s of sessionReminders(r, routine)) {
+      if (s.enabled) ev(`session-${s.slot + 1}`, localDT(start, s.time), `${t("HandRecovery – session", "HandRecovery – séance")} ${s.slot + 1}`, desc, `FREQ=WEEKLY;BYDAY=${days}`);
+    }
   }
   if (r.weeklyMeasurement.enabled) {
     ev("weekly", localDT(firstOn([r.weeklyMeasurement.weekday]), r.weeklyMeasurement.time), t("HandRecovery – weekly measurements", "HandRecovery – mesures hebdomadaires"), t("Record finger and wrist mobility.", "Notez la mobilité des doigts et du poignet."), `FREQ=WEEKLY;BYDAY=${DAY[r.weeklyMeasurement.weekday]}`, 10);

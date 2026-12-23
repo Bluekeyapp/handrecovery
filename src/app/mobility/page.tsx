@@ -7,16 +7,16 @@ import { useMeasurements } from "@/lib/hooks";
 import { getDB } from "@/lib/db";
 import { formatDate, todayISO } from "@/lib/dates";
 import { avgTipToPalm, compareMeasurements, fingersMeasured } from "@/lib/stats";
-import type { Level, MediaItem, Measurement } from "@/lib/types";
+import type { Level, MediaItem, Measurement, Side } from "@/lib/types";
 import { Disclaimer } from "@/components/Disclaimer";
 import { TrendChart } from "@/components/charts";
 import { Badge, Button, Card, CardTitle, cn, Empty, Field, Input, LevelPicker, Modal, NumberInput, PageHeader, SampleBadge, Segmented, Tabs, Textarea, useToast } from "@/components/ui";
 
 const FINGERS = ["index", "middle", "ring", "little"] as const;
 
-const blank = (): Measurement => ({
+const blankFor = (hand: Side): Measurement => ({
   date: todayISO(),
-  hand: "left",
+  hand,
   fist: null,
   tipToPalm: { index: null, middle: null, ring: null, little: null },
   thumbOpposition: { index: false, middle: false, ring: false, little: false },
@@ -37,7 +37,8 @@ const blank = (): Measurement => ({
 const hasValues = (m: Measurement) => fingersMeasured(m) || [m.individualFingerMovement, m.fingerStiffness, m.wristFlexion, m.wristExtension, m.radialDeviation, m.ulnarDeviation, m.pronation, m.supination].some((v) => v != null) || !!m.notes.trim();
 
 export default function MobilityPage() {
-  const { t, tl, lang } = usePrefs();
+  const { t, tl, lang, hand } = usePrefs();
+  const blank = () => blankFor(hand);
   const measurements = useMeasurements();
   const [tab, setTab] = useState<"progress" | "history" | "photos">("progress");
   const [editing, setEditing] = useState<Measurement | null>(null);
@@ -105,7 +106,9 @@ export default function MobilityPage() {
                           {c.latestDate && <div className="text-[11px] text-muted">{formatDate(c.latestDate, lang, { day: "numeric", month: "short" })}</div>}
                         </td>
                         <td>
-                          {c.direction == null ? (
+                          {c.notComparable ? (
+                            <Badge>{t("Not comparable", "Non comparable")}</Badge>
+                          ) : c.direction == null ? (
                             <span className="text-muted">—</span>
                           ) : c.direction === "same" ? (
                             <Badge>
@@ -125,8 +128,11 @@ export default function MobilityPage() {
                   </tbody>
                 </table>
               </div>
-              <p className="mt-2 text-xs text-muted">{t("Changes within ±3° or ±0.3 cm are shown as stable — they are within typical measurement error. For fingertip-to-palm, a smaller distance means the fingers close further.", "Les variations de ±3° ou ±0,3 cm sont affichées comme stables — elles sont dans la marge d'erreur habituelle. Pour la distance pulpe-paume, une distance plus petite signifie une fermeture plus complète.")}</p>
+              <p className="mt-2 text-xs text-muted">{t("“Initial” is the first measurement taken the same way as the latest one: an estimate is never compared with a goniometer. Smaller changes count as stable: up to 5° or 0.5 cm with a goniometer, 10° or 1 cm for an estimate or a photo. For fingertip-to-palm, a smaller distance means the fingers close further.", "« Initial » est la première mesure prise de la même façon que la dernière : une estimation n'est jamais comparée à un goniomètre. Les petites variations comptent comme stables : jusqu'à 5° ou 0,5 cm au goniomètre, 10° ou 1 cm pour une estimation ou une photo. Pour la distance pulpe-paume, une distance plus petite signifie que les doigts se ferment davantage.")}</p>
             </Card>
+            {new Set(sorted.map((m) => m.method)).size > 1 && (
+              <p className="px-1 text-sm text-muted">{t("These charts mix several measuring methods, so part of a rise or fall may come from the method.", "Ces courbes mélangent plusieurs méthodes de mesure : une partie des variations peut venir de la méthode.")}</p>
+            )}
             <div className="grid grid-cols-1 gap-5">
               <Card>
                 <CardTitle>{t("Fingertip-to-palm distance (cm)", "Distance pulpe-paume (cm)")}</CardTitle>
@@ -201,7 +207,7 @@ export default function MobilityPage() {
           open
           wide
           onClose={() => setEditing(null)}
-          title={editing.id ? t("Edit measurement", "Modifier la mesure") : t("New measurement — left hand", "Nouvelle mesure — main gauche")}
+          title={editing.id ? t("Edit measurement", "Modifier la mesure") : editing.hand === "right" ? t("New measurement — right hand", "Nouvelle mesure — main droite") : t("New measurement — left hand", "Nouvelle mesure — main gauche")}
           footer={
             <>
               <Button variant="outline" onClick={() => setEditing(null)}>

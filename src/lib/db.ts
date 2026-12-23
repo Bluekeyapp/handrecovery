@@ -16,15 +16,29 @@ import type {
   Reminders,
   Routine,
   SessionLog,
+  Side,
   StrengthLog,
   SymptomLog,
 } from "./types";
 import { todayISO } from "./dates";
-import { DEFAULT_CLEARANCE, DEFAULT_EQUIPMENT, DEFAULT_PHASE, DEFAULT_PROFILE, DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultProfile, defaultQuestions } from "./defaults";
+import { DEFAULT_CLEARANCE, DEFAULT_PHASE, DEFAULT_PROFILE, DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultQuestions } from "./defaults";
 
 export interface KVRow {
   key: string;
   value: unknown;
+}
+
+export interface Meta {
+  initialisedAt: string;
+  sampleLoaded: boolean;
+  disclaimerAcceptedAt: string;
+  schema: number;
+  /** Set once the person has said the profile is theirs. Older versions filled it in for everyone. */
+  profileConfirmed: boolean;
+  /** Last backup file made, and whether it held photos and documents. */
+  lastBackupAt: string;
+  lastBackupHadFiles: boolean;
+  backupSnoozedUntil: string;
 }
 
 export interface KVTypes {
@@ -33,7 +47,7 @@ export interface KVTypes {
   routine: Routine;
   phase: PhaseState;
   reminders: Reminders;
-  meta: { initialisedAt: string; sampleLoaded: boolean; disclaimerAcceptedAt: string; schema: number };
+  meta: Meta;
 }
 
 export const KV_DEFAULTS: KVTypes = {
@@ -42,7 +56,7 @@ export const KV_DEFAULTS: KVTypes = {
   routine: DEFAULT_ROUTINE,
   phase: DEFAULT_PHASE,
   reminders: DEFAULT_REMINDERS,
-  meta: { initialisedAt: "", sampleLoaded: false, disclaimerAcceptedAt: "", schema: 1 },
+  meta: { initialisedAt: "", sampleLoaded: false, disclaimerAcceptedAt: "", schema: 1, profileConfirmed: false, lastBackupAt: "", lastBackupHadFiles: false, backupSnoozedUntil: "" },
 };
 
 export class HandRecoveryDB extends Dexie {
@@ -112,21 +126,20 @@ export async function setKV<K extends keyof KVTypes>(key: K, value: KVTypes[K], 
   await db.kv.put({ key, value });
 }
 
-/** First-run initialisation: seeds the user's real (non-sample) profile defaults. Idempotent. */
+/** First-run initialisation: an empty profile with nothing authorised. Idempotent. */
 export async function ensureInitialised(lang: "en" | "fr", db = getDB()): Promise<void> {
   const meta = await db.kv.get("meta");
   if (meta) return;
-  await db.transaction("rw", [db.kv, db.equipment, db.questions], async () => {
+  await db.transaction("rw", [db.kv, db.questions], async () => {
     const now = new Date().toISOString();
     await db.kv.bulkPut([
-      { key: "profile", value: defaultProfile(lang) },
+      { key: "profile", value: DEFAULT_PROFILE },
       { key: "clearance", value: { ...DEFAULT_CLEARANCE, updatedAt: now } },
       { key: "routine", value: { ...DEFAULT_ROUTINE, updatedAt: now } },
       { key: "phase", value: { ...DEFAULT_PHASE, history: DEFAULT_PHASE.history.map((h) => ({ ...h, date: todayISO() })) } },
       { key: "reminders", value: DEFAULT_REMINDERS },
       { key: "meta", value: { ...KV_DEFAULTS.meta, initialisedAt: now } },
     ]);
-    if ((await db.equipment.count()) === 0) await db.equipment.bulkAdd(DEFAULT_EQUIPMENT);
     if ((await db.questions.count()) === 0) await db.questions.bulkAdd(defaultQuestions(lang));
   });
 }
@@ -180,26 +193,36 @@ export async function deleteAllData(db = getDB()): Promise<void> {
   try {
     localStorage.removeItem("hr-prefs");
     localStorage.removeItem("hr-reminders-fired");
+    localStorage.removeItem("hr-active-session");
   } catch {
     /* ignore */
   }
 }
 
+export interface SetupAnswers {
+  hand: Side;
+  /** What the person says their own clinician told them. Never assumed. */
+  movementAuthorised: boolean;
+  movementAuthorisedBy: string;
+}
+
 /**
- * Re-seeds the untouched first-run defaults (profile wording, surgeon questions) in the
- * language chosen during onboarding. Only call before the user has edited anything.
+ * Starts a fresh profile from the welcome questions. Replaces the profile and clearance only;
+ * unanswered starter questions follow the chosen language.
  */
-export async function localiseDefaults(lang: "en" | "fr", db = getDB()): Promise<void> {
-  await db.transaction("rw", [db.kv, db.questions], async () => {
-    await db.kv.put({ key: "profile", value: defaultProfile(lang) });
-    const c = await getKV("clearance", db);
-    if (c.movementAuthorisedBy === "Surgeon" || c.movementAuthorisedBy === "Chirurgien") {
-      await db.kv.put({ key: "clearance", value: { ...c, movementAuthorisedBy: lang === "fr" ? "Chirurgien" : "Surgeon" } });
-    }
+export async function startProfile(a: SetupAnswers, lang: "en" | "fr", db = getDB()): Promise<void> {
+  await db.transaction("rw", [db.kv, db.questions, db.equipment], async () => {
+    const now = new Date().toISOString();
+    const meta = await getKV("meta", db);
+    // First start only: a version opened earlier may have listed someone else's dumbbells.
+    if (!meta.disclaimerAcceptedAt) await db.equipment.clear();
+    await setKV("profile", { ...DEFAULT_PROFILE, hand: a.hand }, db);
+    await setKV("clearance", { ...DEFAULT_CLEARANCE, movementAuthorised: a.movementAuthorised, stretchingAuthorised: a.movementAuthorised, movementAuthorisedBy: a.movementAuthorised ? a.movementAuthorisedBy.trim() : "", updatedAt: now }, db);
     const qs = await db.questions.toArray();
-    if (qs.every((q) => !q.answered && !q.answer)) {
+    if (qs.every((q) => !q.answered && !q.answer) && (!meta.disclaimerAcceptedAt || !qs.length)) {
       await db.questions.clear();
       await db.questions.bulkAdd(defaultQuestions(lang));
     }
+    await setKV("meta", { ...meta, profileConfirmed: true, disclaimerAcceptedAt: meta.disclaimerAcceptedAt || now }, db);
   });
 }

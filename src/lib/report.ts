@@ -64,8 +64,8 @@ export function buildReport(input: ReportInput): Report {
   const sessionsInPeriod = sessions.filter((s) => s.date >= from && s.date <= to);
   const measurementsInPeriod = measurements.filter((m) => m.date >= from && m.date <= to);
   const strengthInPeriod = strength.filter((s) => s.date >= from && s.date <= to);
-  // mobility within the period: compare last measurement before/at period start with the latest in period
-  const before = measurements.filter((m) => m.date < from).sort((a, b) => a.date.localeCompare(b.date)).slice(-1);
+  // mobility within the period: compare the last measurement taken the same way before the period with the latest in it
+  const before = [...new Map(measurements.filter((m) => m.date < from).sort((a, b) => a.date.localeCompare(b.date)).map((m) => [`${m.hand} ${m.method}`, m])).values()];
   const mobilityInPeriod = compareMeasurements([...before, ...measurementsInPeriod]);
   const mobilityOverall = compareMeasurements(measurements.filter((m) => m.date <= to));
 

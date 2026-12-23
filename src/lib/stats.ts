@@ -105,25 +105,40 @@ export interface MetricChange {
   direction: "better" | "worse" | "same" | null;
   firstDate: string;
   latestDate: string;
+  /** Measured more than once, but never twice the same way: no change can be claimed. */
+  notComparable: boolean;
 }
 
+/**
+ * Smallest change worth reporting. Deliberately cautious: a goniometer or ruler reading varies by
+ * a few degrees between attempts, and an estimate or a photo by more.
+ */
+export function measurementTolerance(unit: string, method: Measurement["method"]): number {
+  if (unit === "/4") return 0;
+  const exact = method === "goniometer";
+  return unit === "°" ? (exact ? 5 : 10) : exact ? 0.5 : 1;
+}
+
+/** Compares the latest value with the first one taken the same way, on the same hand. */
 export function compareMeasurements(list: Measurement[]): MetricChange[] {
   const sorted = [...list].sort((a, b) => a.date.localeCompare(b.date));
   return METRICS.map((metric) => {
-    const withVal = sorted.filter((m) => metric.get(m) != null);
+    const all = sorted.filter((m) => metric.get(m) != null);
+    const z = all[all.length - 1];
+    // Touching a fingertip with the thumb is seen, not measured, so the method does not matter there.
+    const withVal = all.filter((m) => m.hand === z.hand && (metric.unit === "/4" || m.method === z.method));
+    const notComparable = all.length > 1 && withVal.length === 1;
     const f = withVal[0];
-    const z = withVal[withVal.length - 1];
     const first = f ? metric.get(f) : null;
     const latest = z ? metric.get(z) : null;
     const delta = first != null && latest != null ? round1(latest - first) : null;
     let direction: MetricChange["direction"] = null;
     if (delta != null && withVal.length > 1) {
-      // small changes are within typical measurement error
-      const tol = metric.unit === "°" ? 3 : metric.unit === "cm" ? 0.3 : 0;
+      const tol = measurementTolerance(metric.unit, z.method);
       if (Math.abs(delta) <= tol) direction = "same";
       else direction = (delta > 0) === metric.higherIsBetter ? "better" : "worse";
     }
-    return { metric, first, latest, delta, direction, firstDate: f?.date ?? "", latestDate: z?.date ?? "" };
+    return { metric, first, latest, delta, direction, firstDate: f?.date ?? "", latestDate: z?.date ?? "", notComparable };
   });
 }
 

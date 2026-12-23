@@ -140,7 +140,7 @@ export default function ReportsPage() {
                 <li key={m.metric.key} className="flex items-center justify-between gap-2 py-2">
                   <span>{m.metric.label[lang]}</span>
                   <span className="tabular text-right">
-                    {m.first ?? "—"} → {m.latest ?? "—"} {m.direction && m.direction !== "same" ? <Badge tone={m.direction === "better" ? "ok" : "warn"}>{m.direction === "better" ? t("more movement", "plus de mouvement") : t("less movement", "moins de mouvement")}</Badge> : m.direction === "same" ? <Badge>{t("stable", "stable")}</Badge> : null}
+                    {m.first ?? "—"} → {m.latest ?? "—"} {m.notComparable && <Badge>{t("not comparable", "non comparable")}</Badge>}{m.direction && m.direction !== "same" ? <Badge tone={m.direction === "better" ? "ok" : "warn"}>{m.direction === "better" ? t("more movement", "plus de mouvement") : t("less movement", "moins de mouvement")}</Badge> : m.direction === "same" ? <Badge>{t("stable", "stable")}</Badge> : null}
                   </span>
                 </li>
               ))}

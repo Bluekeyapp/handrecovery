@@ -1,7 +1,8 @@
 // JSON backup / restore and CSV export. Everything happens in the browser; files are
 // downloaded to the user's device and never uploaded anywhere.
 
-import { DATA_TABLES, getDB, type HandRecoveryDB, type KVRow } from "./db";
+import { DATA_TABLES, getDB, getKV, setKV, type HandRecoveryDB, type KVRow, type Meta } from "./db";
+import { addDays, todayISO, toISODate } from "./dates";
 import type { Measurement, SessionLog, StrengthLog, SymptomLog } from "./types";
 import { getExercise } from "./exercises";
 
@@ -86,7 +87,38 @@ export async function importBackup(file: BackupFile, db: HandRecoveryDB = getDB(
         .filter((r) => !(name === "media" && !r.blob));
       if (restored.length) await t.bulkPut(restored);
     }
+    // What is on the phone now is exactly what the file holds.
+    await setKV("meta", { ...(await getKV("meta", db)), lastBackupAt: file.exportedAt ?? "", lastBackupHadFiles: !!file.includesFiles, backupSnoozedUntil: "" }, db);
   });
+}
+
+/** Makes the backup file, hands it to the browser, then remembers when. */
+export async function downloadBackup(includeFiles: boolean): Promise<void> {
+  const file = await exportBackup(includeFiles);
+  downloadText(`handrecovery-backup-${todayISO()}.json`, JSON.stringify(file), "application/json");
+  await setKV("meta", { ...(await getKV("meta")), lastBackupAt: file.exportedAt, lastBackupHadFiles: includeFiles, backupSnoozedUntil: "" });
+}
+
+const BACKUP_EVERY_DAYS = 14;
+const FIRST_BACKUP_AFTER_DAYS = 3;
+
+/** `days`: dates of the person's own entries (never samples). */
+export function backupDue(meta: Meta, days: string[], today: string): boolean {
+  if (!days.length || (meta.backupSnoozedUntil && today < meta.backupSnoozedUntil)) return false;
+  const sorted = [...days].sort();
+  if (!meta.lastBackupAt) return sorted[0] <= addDays(today, -FIRST_BACKUP_AFTER_DAYS);
+  const last = toISODate(new Date(meta.lastBackupAt));
+  return last <= addDays(today, -BACKUP_EVERY_DAYS) && sorted[sorted.length - 1] >= last;
+}
+
+/** Asks the browser not to clear the app's data when the phone runs short of space. It may refuse. */
+export async function protectStorage(): Promise<boolean | null> {
+  try {
+    if (!navigator.storage?.persist) return null;
+    return (await navigator.storage.persisted()) || (await navigator.storage.persist());
+  } catch {
+    return null;
+  }
 }
 
 // ---------------------------------------------------------------------------

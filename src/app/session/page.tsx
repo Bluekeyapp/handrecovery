@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, Hand, OctagonAlert, Pause, Play, Plus, SkipForward, Square, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { CheckCircle2, ChevronDown, Hand, OctagonAlert, Pause, Play, Plus, RotateCcw, SkipForward, Square, X } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { useAlerts, useKV, useSessions } from "@/lib/hooks";
 import { getExercise } from "@/lib/exercises";
 import { exerciseLock, reducedDose } from "@/lib/safety";
 import { hasFlare } from "@/lib/alerts";
-import { getDB, upsertSymptom } from "@/lib/db";
-import { todayISO } from "@/lib/dates";
+import { clearActive, readActive, saveSession as storeSession, writeActive, type ActiveSession } from "@/lib/sessions";
+import { formatDate, todayISO } from "@/lib/dates";
 import type { SessionItemLog } from "@/lib/types";
 import { HandIllustration } from "@/components/HandIllustration";
 import { CountdownRing } from "@/components/CountdownRing";
@@ -39,6 +39,7 @@ interface S {
 }
 type A =
   | { type: "init"; plan: PlanItem[] }
+  | { type: "restore"; s: S }
   | { type: "begin" }
   | { type: "tick"; dt: number }
   | { type: "rep" }
@@ -82,6 +83,8 @@ function reducer(s: S, a: A): S {
   switch (a.type) {
     case "init":
       return { ...s, plan: a.plan, idx: 0, setNo: 1, rep: 0, phase: "ready", logs: a.plan.map((p) => ({ exerciseId: p.exerciseId, plannedSets: p.sets, plannedReps: p.reps, setsDone: 0, repsDone: 0, minutesDone: p.mode === "timed" ? 0 : undefined, skipped: false, discomfort: false })) };
+    case "restore":
+      return { ...a.s, paused: true };
     case "begin":
       if (it.mode === "timed") return { ...s, phase: "timed", remaining: it.minutes * 60000, paused: false };
       return { ...s, phase: s.guided ? "move" : "manual", remaining: MOVE_MS, paused: false };
@@ -141,15 +144,17 @@ function fmt(ms: number) {
 }
 
 export default function SessionPage() {
-  const { t, tl } = usePrefs();
+  const { t, tl, lang } = usePrefs();
   const [routine, , loaded] = useKV("routine");
-  const [clearance] = useKV("clearance");
+  const [clearance, , clearanceLoaded] = useKV("clearance");
   const alerts = useAlerts();
   const flare = hasFlare(alerts);
   const urgent = alerts.some((a) => a.level === "urgent");
   const sessions = useSessions() ?? [];
   const today = todayISO();
-  const doneSlots = sessions.filter((s) => s.date === today).map((s) => s.slot);
+  /** The day the session was started: it can be finished or saved after midnight. */
+  const [sessionDate, setSessionDate] = useState(today);
+  const doneSlots = sessions.filter((s) => s.date === sessionDate).map((s) => s.slot);
 
   const [stage, setStage] = useState<"pre" | "run" | "post" | "saved">("pre");
   const [painBefore, setPainBefore] = useState<number | null>(null);
@@ -161,6 +166,11 @@ export default function SessionPage() {
   const [stoppedEarly, setStoppedEarly] = useState(false);
   const [showSteps, setShowSteps] = useState(false);
   const startedAt = useRef("");
+  const awayMs = useRef(0);
+  /** When the exercises ended, if the session is being saved later. */
+  const endedAt = useRef("");
+  const [pending, setPending] = useState<ActiveSession<S> | null>(null);
+  useEffect(() => setPending(readActive<S>()), []);
   const [s, dispatch] = useReducer(reducer, { plan: [], idx: 0, setNo: 1, rep: 0, phase: "ready", remaining: 0, paused: false, guided: true, logs: [] });
 
   const reduceLoad = reduce ?? flare;
@@ -208,7 +218,48 @@ export default function SessionPage() {
     };
   }, [stage]);
 
+  // Keep the unfinished session on the device, so a closed app or an empty battery loses nothing.
+  const store = useCallback(() => {
+    if (stage !== "run" && stage !== "post") return;
+    writeActive<S>({ version: 1, date: sessionDate, startedAt: startedAt.current, savedAt: endedAt.current || new Date().toISOString(), awayMs: awayMs.current, stage, state: s, reducedLoad: reduceLoad, painBefore, painAfter, slot, notes, stopReason, stoppedEarly });
+  }, [stage, sessionDate, s, reduceLoad, painBefore, painAfter, slot, notes, stopReason, stoppedEarly]);
+  const storeNow = useRef(store);
+  storeNow.current = store;
+  // The countdown changes 5 times a second: write on real steps, and when the app is hidden or closed.
+  useEffect(() => storeNow.current(), [stage, s.idx, s.phase, s.setNo, s.rep, s.logs, s.paused, painBefore, painAfter, slot, notes, stopReason, stoppedEarly]);
+  useEffect(() => {
+    const fn = () => storeNow.current();
+    document.addEventListener("visibilitychange", fn);
+    window.addEventListener("pagehide", fn);
+    return () => {
+      document.removeEventListener("visibilitychange", fn);
+      window.removeEventListener("pagehide", fn);
+    };
+  }, []);
+
+  const restore = (p: ActiveSession<S>, how: "continue" | "save") => {
+    startedAt.current = p.startedAt;
+    setSessionDate(p.date);
+    setReduce(p.reducedLoad);
+    setPainBefore(p.painBefore);
+    setPainAfter(p.painAfter);
+    setSlot(p.slot);
+    setNotes(p.notes);
+    setStopReason(p.stopReason);
+    const finished = p.stage === "post";
+    setStoppedEarly(finished ? p.stoppedEarly : how === "save");
+    if (how === "save" || finished) endedAt.current = p.savedAt;
+    awayMs.current = p.awayMs + (how === "save" || finished ? 0 : Math.max(0, Date.now() - new Date(p.savedAt).getTime()));
+    dispatch({ type: "restore", s: p.state });
+    setPending(null);
+    setStage(finished || how === "save" ? "post" : "run");
+  };
+
   const start = () => {
+    endedAt.current = "";
+    awayMs.current = 0;
+    setSessionDate(today);
+    setReduce(reduceLoad); // an alert appearing later must not relabel a session already under way
     startedAt.current = new Date().toISOString();
     dispatch({ type: "init", plan });
     setStage("run");
@@ -222,21 +273,73 @@ export default function SessionPage() {
     setStage("post");
   };
   const saving = useRef(false);
+  const [saveFailed, setSaveFailed] = useState(false);
   const saveSession = async () => {
     if (saving.current) return; // a double tap must not save the session twice
     saving.current = true;
-    const endedAt = new Date().toISOString();
-    await getDB().sessions.add({ date: today, startedAt: startedAt.current, endedAt, slot: effSlot, items: s.logs, painBefore, painAfter, reducedLoad: reduceLoad, stoppedEarly, stopReason, notes });
-    const existing = await getDB().symptoms.where("date").equals(today).first();
-    const patch: Record<string, unknown> = {};
-    if (painBefore != null && (existing?.painBefore == null || existing.sample)) patch.painBefore = painBefore;
-    // Several sessions share one daily entry: keep the highest pain so a bad session is not hidden by a later calm one.
-    if (painAfter != null) patch.painAfter = existing?.painAfter != null && !existing.sample ? Math.max(existing.painAfter, painAfter) : painAfter;
-    if (Object.keys(patch).length) await upsertSymptom(today, patch);
+    try {
+      await storeSession({ date: sessionDate, startedAt: startedAt.current, endedAt: endedAt.current || new Date().toISOString(), slot: effSlot, items: s.logs, painBefore, painAfter, reducedLoad: reduceLoad, stoppedEarly, stopReason, notes });
+    } catch {
+      saving.current = false; // still kept as an unfinished session
+      setSaveFailed(true);
+      return;
+    }
     setStage("saved");
+    clearActive();
   };
 
-  if (!loaded) return null;
+  if (!loaded || !clearanceLoaded) return null;
+
+  // ---------------- UNFINISHED ----------------
+  if (stage === "pre" && pending) {
+    const done = pending.state.logs.filter((l) => l.repsDone > 0 || (l.minutesDone ?? 0) > 0).length;
+    const allowed = pending.state.plan.every((p) => {
+      const ex = getExercise(p.exerciseId);
+      return ex && !exerciseLock(ex, clearance).locked;
+    });
+    const canContinue = pending.stage === "run" && pending.date === today && allowed && !urgent;
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h1 className="text-[2.1rem] leading-[1.05] font-bold">{t("Unfinished", "Séance")} <span className="serif">{t("session", "interrompue")}</span></h1>
+          <Link href="/" className={btnClass("ghost", "icon")} aria-label={t("Close", "Fermer")}>
+            <X size={22} />
+          </Link>
+        </div>
+        <AlertsPanel alerts={alerts} compact />
+        <Card>
+          <p className="text-sm">
+            {pending.date === today ? t("Started today at", "Commencée aujourd'hui à") : `${t("Started on", "Commencée le")} ${formatDate(pending.date, lang)} ${t("at", "à")}`}{" "}
+            <strong className="tabular">{new Date(pending.startedAt).toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</strong>.
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            {done}/{pending.state.plan.length} {t("exercises started or done. Nothing was lost.", "exercices commencés ou faits. Rien n'a été perdu.")}
+          </p>
+          <div className="mt-4 grid gap-2">
+            {canContinue && (
+              <Button size="lg" onClick={() => restore(pending, "continue")}>
+                <RotateCcw size={18} /> {t("Continue where I stopped", "Reprendre où j'en étais")}
+              </Button>
+            )}
+            <Button size="lg" variant={canContinue ? "outline" : "primary"} onClick={() => restore(pending, "save")}>
+              {t("Save what I did", "Enregistrer ce que j'ai fait")}
+            </Button>
+            <Button
+              variant="ghost"
+              className="text-danger"
+              onClick={() => {
+                if (!confirm(t("Discard this unfinished session? This cannot be undone.", "Abandonner cette séance interrompue ? C'est définitif."))) return;
+                clearActive();
+                setPending(null);
+              }}
+            >
+              {t("Discard it", "L'abandonner")}
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
 
   // ---------------- PRE ----------------
   if (stage === "pre") {
@@ -258,7 +361,12 @@ export default function SessionPage() {
           <div className="mb-2 text-sm font-semibold">
             {t("Today's plan", "Programme du jour")} · {plan.length} {t("exercises", "exercices")}
           </div>
-          {plan.length === 0 ? (
+          {plan.length === 0 && !clearance.movementAuthorised ? (
+            <p className="text-sm">
+              {t("Exercises are locked until you record that a doctor or physiotherapist has allowed gentle movement.", "Les exercices sont verrouillés tant que vous n'avez pas enregistré qu'un médecin ou un kiné a autorisé le mouvement doux.")}{" "}
+              <Link className="font-semibold text-accent" href="/records/?tab=clearance">{t("Record their answer", "Enregistrer leur réponse")}</Link>
+            </p>
+          ) : plan.length === 0 ? (
             <p className="text-sm text-muted">{t("No available exercises in your routine.", "Aucun exercice disponible dans votre routine.")} <Link className="text-accent" href="/routine/">{t("Edit routine", "Modifier la routine")}</Link></p>
           ) : (
             <ol className="divide-y divide-border">
@@ -459,7 +567,7 @@ export default function SessionPage() {
   // ---------------- POST ----------------
   if (stage === "post") {
     const done = s.logs.filter((l) => !l.skipped && (l.repsDone > 0 || (l.minutesDone ?? 0) > 0));
-    const mins = Math.max(1, Math.round((Date.now() - new Date(startedAt.current).getTime()) / 60000));
+    const mins = Math.max(1, Math.round(((endedAt.current ? new Date(endedAt.current).getTime() : Date.now()) - new Date(startedAt.current).getTime() - awayMs.current) / 60000));
     return (
       <div className="space-y-4">
         <h1 className="text-[1.9rem] leading-tight font-bold">{stoppedEarly ? t("Session stopped", "Séance arrêtée") : t("Session complete", "Séance terminée")}</h1>
@@ -525,6 +633,7 @@ export default function SessionPage() {
             </Field>
           </Card>
         )}
+        {saveFailed && <Notice tone="danger">{t("The session could not be saved. Free some space on your phone, then try again.", "La séance n'a pas pu être enregistrée. Libérez de la place sur votre téléphone, puis réessayez.")}</Notice>}
         <Button size="lg" className="w-full" onClick={saveSession}>
           {t("Save session", "Enregistrer la séance")}
         </Button>

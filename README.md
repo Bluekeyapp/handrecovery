@@ -2,7 +2,7 @@
 
 **Ouvrir l'application : https://bluekeyapp.github.io/handrecovery/**
 
-Application personnelle (PWA) de suivi de la rééducation à long terme de la **main et du poignet**. En français par défaut (anglais disponible), thème clair et sombre, pensée pour le téléphone.
+Application personnelle (PWA) de suivi de la rééducation à long terme de la **main et du poignet** (gauche ou droite) après une blessure ou une opération, y compris avec algodystrophie (SDRC). Le profil commence vide : chacun remplit le sien, et rien n'est autorisé par défaut. En français par défaut (anglais disponible), thème clair et sombre, pensée pour le téléphone.
 
 > HandRecovery est un outil de suivi et d'accompagnement. Elle ne pose pas de diagnostic, ne traite pas et ne remplace jamais un chirurgien, un médecin, un kinésithérapeute ou un ergothérapeute.
 
@@ -25,6 +25,7 @@ Chaque personne a ses propres données : tout est enregistré uniquement dans le
 | Journal douleur et symptômes, graphiques, alertes | `src/app/symptoms`, `src/lib/alerts.ts` |
 | Mesures de mobilité, initial vs actuel, photos et vidéos privées | `src/app/mobility` |
 | Renforcement et haltères (verrouillés sans autorisation) | `src/app/strength`, `src/lib/safety.ts` |
+| Séances enregistrées : corriger, supprimer ; reprise d'une séance interrompue | `src/app/history`, `src/lib/sessions.ts` |
 | Rapports hebdomadaires et mensuels, export PDF | `src/app/reports`, `src/lib/report.ts`, `src/lib/pdf.ts` |
 | Autorisations médicales, questions au chirurgien, documents, rendez-vous | `src/app/records` |
 | Rappels, export agenda (.ics), sauvegarde/restauration, CSV, suppression totale | `src/app/settings`, `src/lib/reminders.ts`, `src/lib/backup.ts` |
@@ -47,7 +48,7 @@ Toutes les règles sont dans `src/lib/safety.ts` et testées dans `tests/safety.
 - Tout est stocké dans IndexedDB, dans le navigateur. Pas de compte, pas de serveur, pas de statistiques, aucun appel à un service tiers.
 - Les données d'exemple sont toujours marquées « Exemple », exclues des rapports sauf choix contraire, et supprimables à tout moment.
 - Les sauvegardes sont des fichiers JSON que vous téléchargez vous-même ; photos et documents n'y sont inclus que si vous le choisissez.
-- Le profil médical se remplit dans Réglages, sur son propre appareil.
+- Le profil commence vide. Les réponses (main, autorisation de bouger) sont demandées à la première ouverture et restent sur l'appareil.
 
 ## Pour les développeurs
 

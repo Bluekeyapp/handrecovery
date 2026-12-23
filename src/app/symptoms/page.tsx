@@ -80,7 +80,7 @@ export default function SymptomsPage() {
 
   return (
     <div>
-      <PageHeader title={t("Pain &", "Douleur et")} accent={t("symptoms", "symptômes")} subtitle={t("Record how your left hand feels each day. Alerts highlight changes so you can reduce load or contact your clinician.", "Notez chaque jour l'état de votre main gauche. Les alertes signalent les changements pour alléger la charge ou contacter votre clinicien.")} />
+      <PageHeader title={t("Pain &", "Douleur et")} accent={t("symptoms", "symptômes")} subtitle={t("Record how your hand feels each day. Alerts highlight changes so you can reduce load or contact your clinician.", "Notez chaque jour l'état de votre main. Les alertes signalent les changements pour alléger la charge ou contacter votre clinicien.")} />
       <AlertsPanel alerts={alerts} />
       <div className="mt-4">
         <Tabs value={tab} onChange={setTab} tabs={[{ value: "log", label: t("Daily log", "Saisie du jour") }, { value: "charts", label: t("Charts", "Graphiques") }, { value: "history", label: t("History", "Historique") }]} />

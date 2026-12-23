@@ -1,8 +1,9 @@
-import type { Clearance, Equipment, L, PhaseState, Profile, Question, Reminders, Routine, RoutineItem } from "./types";
+import type { Clearance, L, PhaseState, Profile, Question, Reminders, Routine, RoutineItem } from "./types";
 import { DEFAULT_ROUTINE_IDS, getExercise } from "./exercises";
 
-/** Initial medical profile. Editable in Settings. */
+/** A new person starts with an empty profile: nothing about anyone's injury is assumed. */
 export const DEFAULT_PROFILE: Profile = {
+  hand: "left",
   displayName: "",
   accidentDate: "",
   surgeryDate: "",
@@ -15,25 +16,7 @@ export const DEFAULT_PROFILE: Profile = {
   notes: "",
 };
 
-/** French version of the initial profile, used when the app is first set up in French. */
-const DEFAULT_PROFILE_FR: Profile = {
-  ...DEFAULT_PROFILE,
-  primaryInjury: "",
-  hardware: "",
-  diagnosis: "",
-  painDuringExercise: "",
-  mechanicalBlock: "",
-  secondaryInjury: "",
-  notes: "",
-};
-
-export function defaultProfile(lang: "en" | "fr"): Profile {
-  return lang === "fr" ? DEFAULT_PROFILE_FR : DEFAULT_PROFILE;
-}
-
-/**
- * Initial clearance. Editable in Medical records.
- */
+/** Nothing is authorised until the person records what their own clinician said. */
 export const DEFAULT_CLEARANCE: Clearance = {
   movementAuthorised: false,
   stretchingAuthorised: false,
@@ -82,28 +65,19 @@ export const DEFAULT_PHASE: PhaseState = {
 
 export const DEFAULT_REMINDERS: Reminders = {
   enabled: false,
-  morning: { enabled: true, time: "09:00" },
-  afternoon: { enabled: false, time: "14:00" },
-  evening: { enabled: true, time: "18:00" },
   weeklyMeasurement: { enabled: true, time: "10:00", weekday: 0 },
   appointments: { enabled: true, hoursBefore: 24 },
   assessment: { enabled: false, everyDays: 28, time: "10:00" },
 };
 
-export const DEFAULT_EQUIPMENT: Equipment[] = [
-  { kind: "dumbbell", name: "Dumbbell 1", weightKg: 1, owned: true, notes: "" },
-  { kind: "dumbbell", name: "Dumbbell 2", weightKg: 2, owned: true, notes: "" },
-  { kind: "dumbbell", name: "Dumbbell 3", weightKg: 5, owned: true, notes: "" },
-];
-
 export const DEFAULT_QUESTIONS: L[] = [
-  { en: "Has the wrist fracture completely united?", fr: "La fracture du poignet est-elle complètement consolidée ?" },
-  { en: "Is the wrist plate correctly positioned?", fr: "La plaque du poignet est-elle correctement positionnée ?" },
-  { en: "Could the hardware affect tendon movement?", fr: "Le matériel peut-il gêner le mouvement des tendons ?" },
+  { en: "If I had a fracture, has it completely united?", fr: "Si j'ai eu une fracture, est-elle complètement consolidée ?" },
+  { en: "If I have hardware (plate, screws, pin), is it correctly positioned?", fr: "Si j'ai du matériel (plaque, vis, broche), est-il bien positionné ?" },
+  { en: "Could hardware affect tendon movement?", fr: "Du matériel peut-il gêner le mouvement des tendons ?" },
   { en: "Are there signs of tendon adhesions?", fr: "Y a-t-il des signes d'adhérences tendineuses ?" },
   { en: "What is causing the remaining loss of finger mobility?", fr: "Qu'est-ce qui cause la perte de mobilité restante des doigts ?" },
   { en: "Am I authorised to start resistance exercises?", fr: "Suis-je autorisé(e) à commencer les exercices contre résistance ?" },
-  { en: "Can I begin using my dumbbells?", fr: "Puis-je commencer à utiliser mes haltères ?" },
+  { en: "Can I begin using dumbbells, and at what weight?", fr: "Puis-je commencer les haltères, et avec quel poids ?" },
   { en: "Should I have a specialist hand-therapy assessment?", fr: "Devrais-je avoir un bilan en rééducation spécialisée de la main ?" },
   { en: "Would additional CRPS rehabilitation techniques be appropriate?", fr: "Des techniques de rééducation SDRC supplémentaires seraient-elles appropriées ?" },
 ];

@@ -1,6 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { readActive } from "@/lib/sessions";
+import { ProfileCheck } from "@/components/ProfileSetup";
+import { BackupReminder } from "@/components/Backup";
 import { Activity, ArrowDownRight, ArrowUpRight, CalendarClock, CheckCircle2, Circle, Droplets, Hand, Minus, Play, Ruler, TrendingUp } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { useAlerts, useKV, useMeasurements, useSessions, useSymptoms } from "@/lib/hooks";
@@ -39,6 +42,8 @@ export default function Dashboard() {
   const measurements = useMeasurements() ?? [];
   const alerts = useAlerts();
   const today = todayISO();
+  const [unfinished, setUnfinished] = useState(false);
+  useEffect(() => setUnfinished(!!readActive()), []);
 
   const todaySessions = sessions.filter((s) => s.date === today);
   const todayLog = symptoms.find((s) => s.date === today);
@@ -61,7 +66,7 @@ export default function Dashboard() {
     return symptoms.filter((s) => s.date >= from).map((s) => ({ date: s.date, before: s.painBefore, after: s.painAfter }));
   }, [symptoms, today]);
 
-  const weeksSinceSurgery = Math.floor(daysBetween(profile.surgeryDate, today) / 7);
+  const weeksSinceSurgery = profile.surgeryDate ? Math.floor(daysBetween(profile.surgeryDate, today) / 7) : null;
   const tip = latestM ? avgTipToPalm(latestM) : null;
 
   const phaseDef = PHASES.find((p) => p.phase === phase.current)!;
@@ -90,7 +95,7 @@ export default function Dashboard() {
         </p>
         <div className="mt-5 flex flex-wrap gap-2">
           <Link href="/session/" className={btnClass("light", "md")}>
-            <Play size={17} fill="currentColor" /> {todaySessions.length ? t("New session", "Nouvelle séance") : t("Start", "Commencer")}
+            <Play size={17} fill="currentColor" /> {unfinished ? t("Resume session", "Reprendre la séance") : todaySessions.length ? t("New session", "Nouvelle séance") : t("Start", "Commencer")}
           </Link>
           <Link href="/symptoms/" className={btnClass("ghost", "md", "bg-white/12 text-white hover:bg-white/20")}>
             <Activity size={17} /> {t("Log symptoms", "Noter mes symptômes")}
@@ -99,16 +104,18 @@ export default function Dashboard() {
       </section>
 
       <AlertsPanel alerts={alerts} />
+      <ProfileCheck />
+      <BackupReminder />
 
       {/* Stat trio */}
       <div className="grid grid-cols-3 gap-2">
-        <div className="card rounded-[var(--radius-sm)] px-3.5 py-3">
+        <Link href="/history/" className="card press rounded-[var(--radius-sm)] px-3.5 py-3">
           <strong className="tabular block text-[1.45rem] tracking-[-0.03em]">
             {todaySessions.length}
             <small className="text-[0.8rem] font-semibold text-muted">/{plannedToday}</small>
           </strong>
           <span className="text-[0.78rem] text-muted">{t("Sessions today", "Séances du jour")}</span>
-        </div>
+        </Link>
         <div className="card rounded-[var(--radius-sm)] px-3.5 py-3">
           <strong className="tabular block text-[1.45rem] tracking-[-0.03em]">
             {doneToday.size}
@@ -139,8 +146,13 @@ export default function Dashboard() {
           {next
             ? `${next.date.toDateString() === new Date().toDateString() ? t("today", "aujourd'hui") : next.date.toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", { weekday: "long" })} ${t("at", "à")} ${next.date.toLocaleTimeString(lang === "fr" ? "fr-FR" : "en-GB", { hour: "2-digit", minute: "2-digit" })}`
             : t("none scheduled", "aucune prévue")}
-        </strong>{" "}
-        · {t("week", "semaine")} {weeksSinceSurgery} {t("since surgery", "depuis l'opération")} ({t("for reference only", "à titre indicatif")})
+        </strong>
+        {weeksSinceSurgery != null && weeksSinceSurgery >= 0 && (
+          <>
+            {" "}
+            · {t("week", "semaine")} {weeksSinceSurgery} {t("since surgery", "depuis l'opération")} ({t("for reference only", "à titre indicatif")})
+          </>
+        )}
       </p>
 
       <section className="pt-5" aria-labelledby="phase-title">

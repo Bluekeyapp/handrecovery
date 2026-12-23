@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, it, expect, beforeEach } from "vitest";
-import { HandRecoveryDB, ensureInitialised, getKV, setKV, upsertSymptom, clearSampleData, localiseDefaults } from "@/lib/db";
+import { HandRecoveryDB, ensureInitialised, getKV, setKV, upsertSymptom, clearSampleData, startProfile } from "@/lib/db";
 import { loadSampleData } from "@/lib/sample";
 import { exportBackup, importBackup, symptomsCSV } from "@/lib/backup";
 
@@ -12,17 +12,19 @@ beforeEach(async () => {
 });
 
 describe("persistence", () => {
-  it("seeds the real profile: 3 dumbbells, 9 questions, conservative clearance", async () => {
-    expect(await db.equipment.count()).toBe(3);
+  it("starts empty: no one else's injury, nothing authorised, 9 starter questions", async () => {
+    expect(await db.equipment.count()).toBe(0);
+    const p = await getKV("profile", db);
+    expect([p.accidentDate, p.surgeryDate, p.primaryInjury, p.hardware, p.diagnosis, p.secondaryInjury, p.notes].join("")).toBe("");
     expect(await db.questions.count()).toBe(9);
     const c = await getKV("clearance", db);
     expect(c.fractureHealingConfirmed).toBeNull();
     expect(c.resistanceApproved).toBe(false);
-    expect(c.movementAuthorised).toBe(true);
+    expect(c.movementAuthorised).toBe(false);
   });
-  it("localises untouched defaults to the onboarding language, without touching clearance state", async () => {
-    await localiseDefaults("fr", db);
-    expect((await getKV("profile", db)).hardware).toMatch(/Plaque/);
+  it("records only what the person answered on the welcome screen", async () => {
+    await startProfile({ hand: "right", movementAuthorised: true, movementAuthorisedBy: "Chirurgien" }, "fr", db);
+    expect((await getKV("profile", db)).hand).toBe("right");
     expect((await db.questions.toArray())[0].text).toMatch(/consolidée/);
     const c = await getKV("clearance", db);
     expect(c.movementAuthorisedBy).toBe("Chirurgien");
@@ -30,8 +32,10 @@ describe("persistence", () => {
     expect(c.fractureHealingConfirmed).toBeNull();
   });
   it("initialisation is idempotent", async () => {
+    await setKV("clearance", { ...(await getKV("clearance", db)), restrictions: "kept" }, db);
     await ensureInitialised("en", db);
-    expect(await db.equipment.count()).toBe(3);
+    expect((await getKV("clearance", db)).restrictions).toBe("kept");
+    expect(await db.questions.count()).toBe(9);
   });
   it("upserts one symptom log per day", async () => {
     await upsertSymptom("2026-12-01", { painBefore: 4 }, db);

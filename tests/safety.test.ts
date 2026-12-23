@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { exerciseLock, dumbbellStatus, canLogStrength, checkPhaseChange, resistanceCleared, progressionNote, reducedDose } from "@/lib/safety";
-import { DEFAULT_CLEARANCE, DEFAULT_EQUIPMENT } from "@/lib/defaults";
+import { DEFAULT_CLEARANCE } from "@/lib/defaults";
 import { EXERCISES, getExercise } from "@/lib/exercises";
-import type { Clearance } from "@/lib/types";
+import type { Clearance, Equipment } from "@/lib/types";
 
-const base: Clearance = { ...DEFAULT_CLEARANCE };
+const DEFAULT_EQUIPMENT: Equipment[] = [1, 2, 5].map((weightKg) => ({ kind: "dumbbell", name: `${weightKg} kg`, weightKg, owned: true, notes: "" }));
+const base: Clearance = { ...DEFAULT_CLEARANCE, movementAuthorised: true };
 const strength = EXERCISES.filter((e) => e.category === "strength");
 const mobility = EXERCISES.filter((e) => e.category !== "strength");
 

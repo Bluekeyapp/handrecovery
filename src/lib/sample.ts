@@ -121,6 +121,8 @@ export function buildSampleData(today: string, days = 35, lang: "en" | "fr" = "f
 
 export async function loadSampleData(today: string, db: HandRecoveryDB = getDB(), lang: "en" | "fr" = "fr"): Promise<void> {
   const { symptoms, sessions, measurements } = buildSampleData(today, 35, lang);
+  const { hand } = await getKV("profile", db);
+  for (const m of measurements) m.hand = hand;
   await db.transaction("rw", [db.symptoms, db.sessions, db.measurements, db.kv], async () => {
     const existingDates = new Set((await db.symptoms.toArray()).map((s) => s.date));
     await db.symptoms.bulkAdd(symptoms.filter((s) => !existingDates.has(s.date)));
