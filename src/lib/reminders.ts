@@ -1,20 +1,7 @@
-// Reminders. Browsers cannot reliably schedule notifications for a closed web app, so:
-//  1. while the app is open (or installed and running), due reminders are shown as notifications;
-//  2. a calendar file (.ics) can be exported so the phone's own calendar raises the reminders.
-// Each reminder fires at most once per day/slot, and is skipped when the task is already done.
+// When the sessions are, for the notifications (push.ts) and for the phone's calendar (.ics file).
 
-import { withBase } from "./basePath";
-import type { Reminders, Routine, SessionLog } from "./types";
+import type { Reminders, Routine } from "./types";
 import { addDays, parseISODate, todayISO } from "./dates";
-
-const FIRED_KEY = "hr-reminders-fired";
-const WINDOW_MIN = 45;
-
-export interface DueReminder {
-  key: string;
-  title: string;
-  body: string;
-}
 
 function minutesOf(time: string): number {
   const [h, m] = time.split(":").map(Number);
@@ -36,67 +23,6 @@ export function sessionReminders(r: Reminders, routine: Routine): { slot: number
     const old = minutesOf(time) < 12 * 60 ? r.morning : minutesOf(time) >= 17 * 60 ? r.evening : undefined;
     return [{ slot, time, enabled: r.sessions?.[slot] ?? old?.enabled ?? true }];
   });
-}
-
-export function computeDueReminders(
-  now: Date,
-  r: Reminders,
-  routine: Routine,
-  sessionsToday: SessionLog[],
-): DueReminder[] {
-  if (!r.enabled) return [];
-  const today = todayISO();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const due: DueReminder[] = [];
-  const inWindow = (time: string) => nowMin >= minutesOf(time) && nowMin - minutesOf(time) <= WINDOW_MIN;
-  const routineDay = routine.days.includes(now.getDay());
-
-  for (const s of sessionReminders(r, routine)) {
-    if (!s.enabled || !routineDay || !inWindow(s.time)) continue;
-    // skip if this session is done, or an extra one was started within the last hour or so
-    const already = sessionsToday.some((x) => {
-      const d = new Date(x.startedAt);
-      return x.slot === s.slot || (x.slot < 0 && d.getHours() * 60 + d.getMinutes() >= minutesOf(s.time) - 60);
-    });
-    if (already) continue;
-    due.push({ key: `${today}:session${s.slot}:${s.time}`, title: `Séance de rééducation ${s.slot + 1} · ${s.time}`, body: "C'est l'heure de votre séance." });
-  }
-
-  return due;
-}
-
-export function filterUnfired(due: DueReminder[]): DueReminder[] {
-  let fired: string[] = [];
-  try {
-    fired = JSON.parse(localStorage.getItem(FIRED_KEY) || "[]");
-  } catch {
-    /* ignore */
-  }
-  return due.filter((d) => !fired.includes(d.key));
-}
-
-export function markFired(keys: string[]) {
-  try {
-    const fired: string[] = JSON.parse(localStorage.getItem(FIRED_KEY) || "[]");
-    localStorage.setItem(FIRED_KEY, JSON.stringify([...fired, ...keys].slice(-200)));
-  } catch {
-    /* ignore */
-  }
-}
-
-export async function showNotification(title: string, body: string) {
-  if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
-  try {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg) {
-      await reg.showNotification(title, { body, icon: withBase("/icons/icon-192.png"), badge: withBase("/icons/icon-192.png"), tag: title });
-      return true;
-    }
-  } catch {
-    /* fall back */
-  }
-  new Notification(title, { body, icon: withBase("/icons/icon-192.png") });
-  return true;
 }
 
 // ---------------------------------------------------------------------------

@@ -6,7 +6,8 @@ import { HandRecoveryDB, KV_DEFAULTS, ensureInitialised, getKV, startProfile } f
 import { DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultRoutineItem } from "@/lib/defaults";
 import { EXERCISES, SDRC_STEPS, getExercise } from "@/lib/exercises";
 import { nextExercises, planMinutes } from "@/lib/plan";
-import { buildICS, computeDueReminders, resizeSessionTimes, sessionReminders } from "@/lib/reminders";
+import { buildSchedule } from "@/lib/push";
+import { buildICS, resizeSessionTimes, sessionReminders } from "@/lib/reminders";
 import { closestSlot, deleteSession, saveSession, updateSession } from "@/lib/sessions";
 import { forHand } from "@/lib/side";
 import type { Reminders, Routine, SessionLog } from "@/lib/types";
@@ -40,13 +41,22 @@ describe("exercises", () => {
 describe("reminders", () => {
   const routine = { ...DEFAULT_ROUTINE, sessionsPerDay: 3, sessionTimes: ["07:30", "13:00", "20:00"] };
   const on: Reminders = { ...DEFAULT_REMINDERS, enabled: true };
-  it("fire at the session time, unless that session is done", () => {
-    expect(computeDueReminders(at(7, 35), on, routine, [])).toHaveLength(1);
-    expect(computeDueReminders(at(9, 5), on, routine, [])).toHaveLength(0);
-    const done = [ses({ startedAt: at(12, 30).toISOString() })];
-    expect(computeDueReminders(at(7, 35), on, routine, done)).toHaveLength(0);
-    expect(computeDueReminders(at(13, 5), on, routine, done)).toHaveLength(1);
+  const now = new Date(2026, 11, 20, 12, 0);
+  const plan = (sessions: SessionLog[], active: Date | null = null) => buildSchedule(on, routine, sessions, now, active, "America/Martinique");
+  const start = (h: number, m: number) => new Date(2026, 11, 20, h, m).toISOString();
+  it("the service gets the schedule and nothing else", () => {
+    expect(plan([])).toEqual({ times: ["07:30", "13:00", "20:00"], enabled: [true, true, true], days: routine.days, tz: "America/Martinique", doneDate: T, doneSlots: [] });
   });
+  it("a finished session needs no reminder, an extra one stands for those before it", () => {
+    expect(plan([ses({ slot: 1 }), ses({ slot: 2, date: "2026-12-19" })]).doneSlots).toEqual([1]);
+    expect(plan([ses({ slot: -1, startedAt: start(12, 30) })]).doneSlots).toEqual([0, 1]);
+    expect(plan([ses({ slot: -1, startedAt: start(11, 30) })]).doneSlots).toEqual([0]);
+  });
+  it("neither does the one under way", () => {
+    expect(plan([], new Date(2026, 11, 20, 12, 50)).doneSlots).toEqual([1]);
+    expect(plan([], new Date(2026, 11, 19, 12, 50)).doneSlots).toEqual([]);
+  });
+  it("follows the sessions turned off", () => expect(buildSchedule({ ...on, sessions: [true, false, true] }, routine, [], now, null, "UTC").enabled).toEqual([true, false, true]));
   it("the calendar has every session at its time, on a chosen day", () => {
     const other = (new Date().getDay() + 3) % 7;
     const ics = buildICS(on, { ...routine, days: [other] });

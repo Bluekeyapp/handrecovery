@@ -80,9 +80,22 @@ self.addEventListener("fetch", (e) => {
     return res;
   })));
 });
+// Session reminders, sent by the online service. iOS insists that every one is shown.
+self.addEventListener("push", (e) => {
+  let n = {};
+  try { n = e.data.json().notification || {}; } catch {}
+  e.waitUntil(self.registration.showNotification(n.title || "HandRecovery", { body: n.body || "C'est l'heure de votre séance.", tag: n.tag, icon: "${BASE}/icons/icon-192.png", lang: "fr", data: { url: n.navigate || "${BASE}/session/" } }));
+});
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: "window" }).then((list) => (list[0] ? list[0].focus() : self.clients.openWindow("${BASE}/"))));
+  const url = new URL(e.notification.data?.url || "${BASE}/session/", self.location.origin).href;
+  e.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).filter((c) => new URL(c.url).pathname.startsWith("${BASE}/"))[0];
+    if (!open) return self.clients.openWindow(url);
+    await open.focus();
+    // Never reload a session under way.
+    if (!new URL(open.url).pathname.startsWith("${BASE}/session")) await open.navigate(url).catch(() => {});
+  })());
 });
 `;
 writeFileSync(join(OUT, "sw.js"), sw);

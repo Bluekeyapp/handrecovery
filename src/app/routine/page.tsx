@@ -139,7 +139,7 @@ export default function RoutinePage() {
           </Field>
           <div className="mt-4 rounded-[var(--radius-sm)] bg-surface-2 p-3 text-xs text-muted">
             <Info size={14} className="mr-1 inline" />
-            Les rappels suivent ces horaires (Réglages → Rappels). Si vous les avez ajoutés à votre agenda, ajoutez-les de nouveau après un changement.
+            Les notifications suivent ces horaires toutes seules (Réglages → Rappels). Dans l'agenda, il faut les ajouter de nouveau.
           </div>
         </Card>
 

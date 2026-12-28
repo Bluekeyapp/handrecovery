@@ -9,6 +9,7 @@ import { clearActive, closestSlot, readActive, saveSession as storeSession, writ
 import { formatDate, todayISO } from "@/lib/dates";
 import { exerciseSeconds, lighterDose } from "@/lib/pace";
 import { nextExercises } from "@/lib/plan";
+import { syncPush } from "@/lib/push";
 import { closeSound, playCue, setSound, soundOn, unlockSound } from "@/lib/cues";
 import { EMPTY, driveOf, reducer, stepsOf, type PlanItem, type S } from "@/lib/player";
 import { HandIllustration } from "@/components/HandIllustration";
@@ -162,6 +163,8 @@ export default function SessionPage() {
     wakeSound();
     dispatch({ type: "init", plan, slow: readSlow() });
     setStage("run");
+    // The session is under way: no reminder for it. A moment later, once it is written on the phone.
+    setTimeout(() => syncPush().catch(() => {}), 1000);
   };
   const next = () => {
     if (s.idx + 1 >= s.plan.length) {

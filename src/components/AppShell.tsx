@@ -10,7 +10,7 @@ import { withBase } from "@/lib/basePath";
 import { cn, Button, ToastProvider } from "./ui";
 import { LogoMark } from "./Logo";
 import { Onboarding } from "./Onboarding";
-import { computeDueReminders, filterUnfired, markFired, showNotification } from "@/lib/reminders";
+import { syncPush } from "@/lib/push";
 import { todayISO } from "@/lib/dates";
 import { protectStorage } from "@/lib/backup";
 
@@ -41,25 +41,24 @@ function Brand() {
   );
 }
 
-function ReminderEngine() {
+/** Keeps the notification service up to date: new times, a finished session, another time zone. */
+function PushSync() {
+  const watched = useLiveQuery(async () => JSON.stringify([await getKV("reminders"), await getKV("routine"), await getDB().sessions.where("date").equals(todayISO()).toArray()]), []);
   useEffect(() => {
-    const check = async () => {
-      const db = getDB();
-      const [r, routine] = await Promise.all([getKV("reminders"), getKV("routine")]);
-      if (!r.enabled) return;
-      const today = todayISO();
-      const sessionsToday = await db.sessions.where("date").equals(today).toArray();
-      const due = filterUnfired(computeDueReminders(new Date(), r, routine, sessionsToday));
-      if (!due.length) return;
-      // Never more than one notification at a time: the others follow at the next checks.
-      const first = due[0];
-      if (!(await showNotification(first.title, first.body))) return;
-      markFired([first.key]);
+    if (!watched) return;
+    // Offline: tried again at the next return to the app or to the network.
+    const sync = () => {
+      if (document.visibilityState === "visible") syncPush().catch(() => {});
     };
-    check();
-    const id = setInterval(check, 60_000);
-    return () => clearInterval(id);
-  }, []);
+    const id = setTimeout(sync, 800);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("online", sync);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("online", sync);
+    };
+  }, [watched]);
   return null;
 }
 
@@ -161,7 +160,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <ToastProvider>
-      <ReminderEngine />
+      <PushSync />
       {!meta.disclaimerAcceptedAt && <Onboarding />}
       {focusMode ? (
         <main className="mx-auto min-h-dvh max-w-[560px] edge-x pt-[calc(var(--top-strip)+10px)] pb-[calc(var(--safe-bottom)+12px)]">{children}</main>
@@ -185,7 +184,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               {children}
             </div>
             <p className="mt-10 text-center text-xs text-muted">
-              Vos données restent sur cet appareil.
+              Vos séances et vos réglages restent sur cet appareil.
             </p>
           </main>
 

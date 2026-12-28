@@ -7,7 +7,8 @@ import { usePrefs } from "@/lib/prefs";
 import { useKV } from "@/lib/hooks";
 import { deleteAllData, getDB } from "@/lib/db";
 import { downloadBackup, downloadBlob, downloadText, importBackup, sessionsCSV, strengthCSV, validateBackup } from "@/lib/backup";
-import { buildICS, sessionReminders, showNotification } from "@/lib/reminders";
+import { buildICS, sessionReminders } from "@/lib/reminders";
+import { askPermission, pushState, stopPush, syncPush, testPush, type PushState } from "@/lib/push";
 import Link from "next/link";
 import { formatDate, toISODate } from "@/lib/dates";
 import type { Reminders } from "@/lib/types";
@@ -70,8 +71,9 @@ export default function SettingsPage() {
           <Card>
             <CardTitle icon={<Shield size={18} />}>Confidentialité</CardTitle>
             <ul className="list-disc space-y-1.5 pl-5 text-sm">
-              <li>Toutes les données sont stockées uniquement dans ce navigateur, sur cet appareil (IndexedDB). Pas de compte, pas de serveur.</li>
-              <li>Rien n'est envoyé à des tiers. Les exports (tableaux, sauvegarde, calendrier) sont des fichiers que vous téléchargez et choisissez de partager.</li>
+              <li>Vos séances, vos exercices et vos réglages sont stockés uniquement sur cet appareil. Pas de compte.</li>
+              <li>Si vous activez les notifications, un service en ligne (Supabase) reçoit l&apos;adresse de notification de ce téléphone, vos horaires, votre fuseau horaire et les séances du jour déjà faites. Rien d&apos;autre. Couper les notifications efface tout cela.</li>
+              <li>Les exports (tableaux, sauvegarde, calendrier) sont des fichiers que vous téléchargez et choisissez de partager.</li>
               <li>Effacer les données du navigateur ou désinstaller l'application supprime vos données — faites des sauvegardes régulières.</li>
             </ul>
           </Card>
@@ -100,10 +102,18 @@ function ProfileCard() {
 }
 
 function RemindersCard() {
-  const [r, setR] = useKV("reminders");
+  const [r, setR, loaded] = useKV("reminders");
   const [routine] = useKV("routine");
-  const [perm, setPerm] = useState<string>("default");
-  useEffect(() => setPerm(typeof Notification === "undefined" ? "unsupported" : Notification.permission), []);
+  const [state, setState] = useState<PushState>("ready");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ tone: "info" | "danger"; text: string } | null>(null);
+  useEffect(() => {
+    // The permission can change in the iPhone's settings while the app is in the background.
+    const read = () => setState(pushState());
+    read();
+    document.addEventListener("visibilitychange", read);
+    return () => document.removeEventListener("visibilitychange", read);
+  }, []);
   const save = (patch: Partial<Reminders>) => setR({ ...r, ...patch });
   const slots = sessionReminders(r, routine);
   const toggleSlot = (slot: number, v: boolean) => {
@@ -111,40 +121,83 @@ function RemindersCard() {
     sessions[slot] = v;
     save({ sessions });
   };
-  const enable = async (v: boolean) => {
-    if (v && typeof Notification !== "undefined" && Notification.permission === "default") {
-      const p = await Notification.requestPermission();
-      setPerm(p);
+  const run = async (job: () => Promise<string | null>, failed: string) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const text = await job();
+      if (text) setMessage({ tone: "info", text });
+    } catch {
+      setMessage({ tone: "danger", text: failed });
     }
-    save({ enabled: v });
+    setBusy(false);
   };
+  const enable = () =>
+    run(async () => {
+      const now = await askPermission();
+      setState(now);
+      if (now !== "ready") return null;
+      await save({ enabled: true });
+      await syncPush(true);
+      return "Rappels activés. Faites un test pour vérifier.";
+    }, "Les rappels n'ont pas pu être activés. Vérifiez votre connexion internet, puis réessayez.");
+  const disable = () =>
+    run(async () => {
+      await save({ enabled: false });
+      await stopPush();
+      return null;
+    }, "Rappels coupés sur ce téléphone.");
+  const working = r.enabled && state === "ready";
+  if (!loaded) return null;
   return (
     <Card>
       <CardTitle icon={<Bell size={18} />}>Rappels</CardTitle>
-      <Switch checked={r.enabled} onChange={enable} label="Activer les rappels" description="Au plus une notification par créneau et par jour ; ignorée si déjà fait." />
-      {perm === "denied" && <Notice tone="warn" className="my-2">Les notifications sont bloquées dans les réglages du navigateur.</Notice>}
-      <div className={r.enabled ? "" : "pointer-events-none opacity-50"}>
-        <div className="divide-y divide-border">
-          {slots.map((s) => (
-            <Switch key={s.slot} checked={s.enabled} onChange={(v) => toggleSlot(s.slot, v)} label={`Séance ${s.slot + 1} · ${s.time}`} />
-          ))}
-          <p className="py-2.5 text-xs text-muted">
-            Ces rappels suivent les horaires de votre routine.{" "}
-            <Link href="/routine/" className="font-semibold text-accent">Changer les horaires</Link>
-          </p>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => showNotification("HandRecovery", "Rappel test — les notifications fonctionnent.")}>
-            Notification de test
+      {state === "unsupported" ? (
+        <Notice tone="warn">Les notifications ne marchent que dans l&apos;application ouverte depuis l&apos;écran d&apos;accueil de l&apos;iPhone, pas dans Safari.</Notice>
+      ) : (
+        <Switch checked={working} disabled={busy} onChange={(v) => (v ? enable() : disable())} label="Notifications sur mon iPhone" description="À l'heure de chaque séance, même application fermée. Rien si la séance est déjà faite." />
+      )}
+      {state === "blocked" && (
+        <Notice tone="warn" className="my-2" title="Les notifications sont bloquées">
+          Sur l&apos;iPhone : Réglages → Notifications → HandRecovery → Autoriser les notifications. Revenez ensuite ici.
+        </Notice>
+      )}
+      {message && (
+        <Notice tone={message.tone} className="my-2">
+          {message.text}
+        </Notice>
+      )}
+      {working && (
+        <>
+          <div className="divide-y divide-border">
+            {slots.map((s) => (
+              <Switch key={s.slot} checked={s.enabled} onChange={(v) => toggleSlot(s.slot, v)} label={`Séance ${s.slot + 1} · ${s.time}`} />
+            ))}
+          </div>
+          <Button
+            variant="outline"
+            className="mt-3 w-full"
+            disabled={busy}
+            onClick={() =>
+              run(async () => {
+                await testPush();
+                return "Fermez l'application maintenant : la notification arrive dans 10 secondes.";
+              }, "Le test n'a pas pu être envoyé. Vérifiez votre connexion internet, puis réessayez.")
+            }
+          >
+            <Bell size={16} /> Envoyer un test
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => downloadText("handrecovery-rappels.ics", buildICS(r, routine), "text/calendar")}>
-            <CalendarPlus size={15} /> Ajouter à mon agenda (.ics)
-          </Button>
-        </div>
-      </div>
+        </>
+      )}
       <p className="mt-3 text-xs text-muted">
-        Après un changement d'horaire, ajoutez de nouveau les rappels à votre agenda et supprimez-y les anciens. Les applications web ne peuvent afficher des notifications que lorsqu'elles sont ouvertes ou actives en arrière-plan, et l'iPhone exige qu'elle soit installée sur l'écran d'accueil. Pour des rappels fiables, ajoutez-les aussi à l'agenda de votre téléphone avec le fichier .ics.
+        Les rappels suivent les horaires de votre routine.{" "}
+        <Link href="/routine/" className="font-semibold text-accent">Changer les horaires</Link>
       </p>
+      <div className="mt-3 border-t border-border pt-3">
+        <Button size="sm" variant="ghost" onClick={() => downloadText("handrecovery-rappels.ics", buildICS(r, routine), "text/calendar")}>
+          <CalendarPlus size={15} /> Ajouter plutôt à mon agenda
+        </Button>
+      </div>
     </Card>
   );
 }
@@ -319,6 +372,7 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
               variant="danger"
               disabled={delText.trim().toUpperCase() !== word}
               onClick={async () => {
+                await stopPush().catch(() => {});
                 await deleteAllData();
                 window.location.href = withBase("/");
               }}

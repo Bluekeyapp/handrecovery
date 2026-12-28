@@ -193,6 +193,7 @@ export async function deleteAllData(db = getDB()): Promise<void> {
   try {
     localStorage.removeItem("hr-prefs");
     localStorage.removeItem("hr-reminders-fired");
+    localStorage.removeItem("hr-push");
     localStorage.removeItem("hr-active-session");
   } catch {
     /* ignore */
