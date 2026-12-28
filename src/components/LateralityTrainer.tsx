@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { usePrefs } from "@/lib/prefs";
 import { getDB } from "@/lib/db";
 import { todayISO, shortDate } from "@/lib/dates";
 import { LateralityHand } from "./HandIllustration";
@@ -25,7 +24,6 @@ function makeTrials(): Trial[] {
 }
 
 export function LateralityTrainer({ onClose }: { onClose: () => void }) {
-  const { t, lang } = usePrefs();
   const trials = useMemo(makeTrials, []);
   const [i, setI] = useState(-1);
   const [results, setResults] = useState<{ ok: boolean; ms: number }[]>([]);
@@ -61,17 +59,16 @@ export function LateralityTrainer({ onClose }: { onClose: () => void }) {
   const avg = results.length ? Math.round(results.reduce((a, b) => a + b.ms, 0) / results.length) : 0;
 
   return (
-    <Modal open onClose={onClose} title={t("Left/right hand recognition", "Reconnaissance gauche/droite")}>
+    <Modal open onClose={onClose} title="Reconnaissance gauche/droite">
       {i < 0 && (
         <div className="space-y-3 text-sm">
-          <p>{t("A hand will appear in different positions. Tap whether it is a LEFT or RIGHT hand as quickly and accurately as you can. Try not to move your own hands.", "Une main apparaîtra dans différentes positions. Touchez GAUCHE ou DROITE aussi vite et justement que possible. Essayez de ne pas bouger vos mains.")}</p>
-          <p className="text-muted">{t("Stop if this becomes distressing or increases pain. Use only if agreed with your therapist.", "Arrêtez si cela devient éprouvant ou augmente la douleur. À utiliser seulement si convenu avec votre thérapeute.")}</p>
+          <p>Une main apparaîtra dans différentes positions. Touchez GAUCHE ou DROITE aussi vite et justement que possible. Essayez de ne pas bouger vos mains.</p>
           {!!history?.length && (
             <div className="rounded-[var(--radius-sm)] bg-surface-2 p-3">
-              <div className="mb-1 text-xs font-medium text-muted">{t("Recent results", "Résultats récents")}</div>
+              <div className="mb-1 text-xs font-medium text-muted">Résultats récents</div>
               {history.map((h) => (
                 <div key={h.id} className="tabular flex justify-between text-xs">
-                  <span>{shortDate(h.date, lang)}</span>
+                  <span>{shortDate(h.date)}</span>
                   <span>
                     {h.correct}/{h.total} · {(h.avgMs / 1000).toFixed(1)} s
                   </span>
@@ -80,7 +77,7 @@ export function LateralityTrainer({ onClose }: { onClose: () => void }) {
             </div>
           )}
           <Button className="w-full" size="lg" onClick={() => setI(0)}>
-            {t("Start (20 images)", "Commencer (20 images)")}
+            Commencer (20 images)
           </Button>
         </div>
       )}
@@ -93,14 +90,14 @@ export function LateralityTrainer({ onClose }: { onClose: () => void }) {
             <LateralityHand {...trials[i]} />
           </div>
           <div aria-live="polite" className={`mt-2 h-6 text-center text-sm font-bold ${flash ? "text-ok" : "text-danger"}`}>
-            {flash === null ? "" : `${flash ? t("Correct", "Correct") : t("Not quite", "Raté")} : ${trials[i].right ? t("right hand", "main droite") : t("left hand", "main gauche")}`}
+            {flash === null ? "" : `${flash ? "Correct" : "Raté"} : ${trials[i].right ? "main droite" : "main gauche"}`}
           </div>
           <div className="mt-2 grid grid-cols-2 gap-3">
             <Button size="lg" variant="outline" onClick={() => answer(false)}>
-              {t("Left", "Gauche")}
+              Gauche
             </Button>
             <Button size="lg" variant="outline" onClick={() => answer(true)}>
-              {t("Right", "Droite")}
+              Droite
             </Button>
           </div>
         </div>
@@ -111,11 +108,11 @@ export function LateralityTrainer({ onClose }: { onClose: () => void }) {
             {correct}/{TOTAL}
           </div>
           <div className="text-sm text-muted">
-            {t("Average response time", "Temps de réponse moyen")}: {(avg / 1000).toFixed(2)} s
+            Temps de réponse moyen: {(avg / 1000).toFixed(2)} s
           </div>
-          <p className="text-xs text-muted">{t("Saved. Results are for tracking only and are not a clinical test.", "Enregistré. Les résultats servent au suivi et ne constituent pas un test clinique.")}</p>
+          <p className="text-xs text-muted">Résultat enregistré.</p>
           <Button className="w-full" onClick={onClose}>
-            {t("Done", "Terminé")}
+            Terminé
           </Button>
         </div>
       )}

@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { describe, expect, it } from "vitest";
 import { EXERCISES, getExercise } from "@/lib/exercises";
 import { FRAMES } from "@/lib/handPoses";
-import { exerciseSeconds, repMs, repSteps } from "@/lib/pace";
+import { exerciseSeconds, repMs, repSteps, lighterDose } from "@/lib/pace";
 import { EMPTY, driveOf, reducer, stepsOf, type PlanItem, type S } from "@/lib/player";
 import { HandRecoveryDB, ensureInitialised, getKV, setKV } from "@/lib/db";
 
@@ -83,6 +83,15 @@ describe("one rhythm for the timer and the hand", () => {
     for (let i = 0; i < 40; i++) s = reducer(s, { type: "tick", dt: 100 });
     expect(s.phase).toBe("step");
   });
+  it("a lighter session only ever reduces", () => {
+    for (const [r, n, h] of [[5, 2, 5], [3, 1, 3], [1, 1, 0]]) {
+      const d = lighterDose(r, n, h);
+      expect(d.reps).toBeLessThanOrEqual(r);
+      expect(d.reps).toBeGreaterThanOrEqual(1);
+      expect(d.sets).toBe(1);
+      expect(d.holdSec).toBeLessThanOrEqual(h);
+    }
+  });
   it("estimates a realistic length", () => {
     expect(exerciseSeconds("hook-fist", { mode: "reps", sets: 1, reps: 3, holdSec: 5, restSec: 30 })).toBe(5 + 45 + 15);
   });
@@ -91,7 +100,7 @@ describe("one rhythm for the timer and the hand", () => {
 describe("longer holds in an existing routine", () => {
   it("updates only doses nobody changed, once", async () => {
     const db = new HandRecoveryDB("pace-test");
-    await ensureInitialised("fr", db);
+    await ensureInitialised(db);
     const routine = await getKV("routine", db);
     const set = (id: string, o: object) => (routine.items = routine.items.map((i) => (i.exerciseId === id ? { ...i, ...o } : i)));
     routine.items = routine.items.map((i) => ({ ...i, holdSec: i.exerciseId === "thumb-opposition" ? 2 : 3 }));
@@ -99,7 +108,7 @@ describe("longer holds in an existing routine", () => {
     set("tendon-gliding", { doseSource: "user", holdSec: 3 });
     await setKV("routine", routine, db);
     await setKV("meta", { ...(await getKV("meta", db)), schema: 1 }, db);
-    await ensureInitialised("fr", db);
+    await ensureInitialised(db);
     const hold = async (id: string) => (await getKV("routine", db)).items.find((i) => i.exerciseId === id)?.holdSec;
     expect(await hold("wrist-flexion")).toBe(5);
     expect(await hold("wrist-extension")).toBe(3);

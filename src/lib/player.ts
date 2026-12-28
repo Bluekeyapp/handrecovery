@@ -42,8 +42,6 @@ export type A =
   | { type: "slow"; v: boolean }
   | { type: "skipRest" }
   | { type: "skip" }
-  | { type: "discomfort"; v: boolean }
-  | { type: "toggleDiscomfort"; i: number }
   | { type: "next" };
 
 export const EMPTY: S = { plan: [], idx: 0, setNo: 1, rep: 0, phase: "ready", seg: 0, remaining: 0, total: 0, paused: false, guided: true, slow: false, logs: [] };
@@ -100,7 +98,7 @@ export function reducer(s: S, a: A): S {
   const it = s.plan[s.idx];
   switch (a.type) {
     case "init":
-      return { ...s, plan: a.plan, slow: a.slow, idx: 0, setNo: 1, rep: 0, seg: 0, phase: "ready", logs: a.plan.map((p) => ({ exerciseId: p.exerciseId, plannedSets: p.sets, plannedReps: p.reps, setsDone: 0, repsDone: 0, minutesDone: p.mode === "timed" ? 0 : undefined, skipped: false, discomfort: false })) };
+      return { ...s, plan: a.plan, slow: a.slow, idx: 0, setNo: 1, rep: 0, seg: 0, phase: "ready", logs: a.plan.map((p) => ({ exerciseId: p.exerciseId, plannedSets: p.sets, plannedReps: p.reps, setsDone: 0, repsDone: 0, minutesDone: p.mode === "timed" ? 0 : undefined, skipped: false })) };
     case "restore": {
       const r: S = { ...EMPTY, ...a.s, paused: true };
       // Sessions interrupted in an earlier version used other step names: replay the current repetition.
@@ -152,10 +150,6 @@ export function reducer(s: S, a: A): S {
       const logs = s.logs.map((l, i) => (i === s.idx ? { ...l, skipped: l.repsDone === 0 && !(l.minutesDone && l.minutesDone > 0) } : l));
       return { ...s, logs, phase: "exdone", paused: false };
     }
-    case "discomfort":
-      return { ...s, logs: s.logs.map((l, i) => (i === s.idx ? { ...l, discomfort: a.v } : l)) };
-    case "toggleDiscomfort":
-      return { ...s, logs: s.logs.map((l, i) => (i === a.i ? { ...l, discomfort: !l.discomfort } : l)) };
     case "next":
       return { ...s, idx: s.idx + 1, setNo: 1, rep: 0, seg: 0, phase: "ready", remaining: 0 };
   }

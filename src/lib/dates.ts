@@ -45,13 +45,13 @@ export function inRange(iso: string, from: string, to: string): boolean {
   return iso >= from && iso <= to;
 }
 
-export function formatDate(iso: string, lang: "en" | "fr", opts?: Intl.DateTimeFormatOptions): string {
+export function formatDate(iso: string, opts?: Intl.DateTimeFormatOptions): string {
   if (!iso) return "—";
-  return parseISODate(iso).toLocaleDateString(lang === "fr" ? "fr-FR" : "en-GB", opts ?? { day: "numeric", month: "short", year: "numeric" });
+  return parseISODate(iso).toLocaleDateString("fr-FR", opts ?? { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function shortDate(iso: string, lang: "en" | "fr"): string {
-  return formatDate(iso, lang, { day: "numeric", month: "short" });
+export function shortDate(iso: string): string {
+  return formatDate(iso, { day: "numeric", month: "short" });
 }
 
 export function listDays(from: string, to: string): string[] {

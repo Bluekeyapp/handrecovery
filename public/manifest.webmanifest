@@ -1,7 +1,7 @@
 {
   "name": "HandRecovery — Rééducation de la main",
   "short_name": "HandRecovery",
-  "description": "Compagnon personnel de rééducation de la main. Données stockées uniquement sur l'appareil. Pas un dispositif médical.",
+  "description": "Compagnon personnel de rééducation de la main. Données stockées uniquement sur l'appareil.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

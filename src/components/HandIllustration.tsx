@@ -56,7 +56,7 @@ function keyFrame(kind: IllustrationKind) {
 }
 
 export function HandIllustration({ kind, className, controls = false, size = "md", playing: playingProp, still = false, holdSec = 3, slow = false, drive = null }: { kind: IllustrationKind; className?: string; controls?: boolean; size?: "sm" | "md" | "lg"; playing?: boolean; still?: boolean; holdSec?: number; slow?: boolean; drive?: Drive | null }) {
-  const { tl, t, hand } = usePrefs();
+  const { tl, hand } = usePrefs();
   // The scene is built for a left hand; its mirror image is the same view of a right hand.
   const flip = hand === "right" && kind !== "laterality";
   const frames = FRAMES[kind];
@@ -237,7 +237,7 @@ export function HandIllustration({ kind, className, controls = false, size = "md
       <div
         ref={box}
         role="img"
-        aria-label={label ? tl(label) : t("Hand showing the movement", "Main montrant le mouvement")}
+        aria-label={label ? tl(label) : "Main montrant le mouvement"}
         className={`relative w-full select-none ${h} ${canTurn ? "cursor-grab touch-pan-y active:cursor-grabbing" : ""}`}
         onPointerDown={onDown}
         onPointerMove={onMove}
@@ -246,7 +246,7 @@ export function HandIllustration({ kind, className, controls = false, size = "md
       >
         <div className={`h-full w-full ${flip && state !== "failed" ? "-scale-x-100" : ""}`}>
         {state === "failed" ? (
-          <p className="grid h-full place-items-center px-3 text-center text-xs text-muted">{size === "sm" ? "—" : t("This device can't show the 3D hand. Follow the written steps.", "Cet appareil ne peut pas afficher la main en 3D. Suivez les étapes écrites.")}</p>
+          <p className="grid h-full place-items-center px-3 text-center text-xs text-muted">{size === "sm" ? "—" : "Cet appareil ne peut pas afficher la main en 3D. Suivez les étapes écrites."}</p>
         ) : kind === "mirror" || kind === "laterality" ? (
           <div className="flex h-full items-stretch">
             <canvas ref={second} className={`h-full w-0 flex-1 ${kind === "mirror" ? "opacity-60" : ""}`} />
@@ -266,26 +266,26 @@ export function HandIllustration({ kind, className, controls = false, size = "md
         </div>
         {canTurn && turned && (
           <button type="button" onClick={resetTurn} onPointerDown={(e) => e.stopPropagation()} className="absolute right-0 top-0 rounded-full border border-border bg-surface px-3 py-1.5 text-xs font-semibold">
-            {t("Reset view", "Vue de départ")}
+            Vue de départ
           </button>
         )}
       </div>
       {(controls || label) && size !== "sm" && (
         <figcaption className="mt-1 flex items-center justify-center gap-2 text-sm text-muted">
           {controls && frames.length > 1 && (
-            <button type="button" className={arrow} aria-label={t("Previous position", "Position précédente")} onClick={() => jump(-1)}>
+            <button type="button" className={arrow} aria-label="Position précédente" onClick={() => jump(-1)}>
               <ChevronLeft size={18} />
             </button>
           )}
-          <span key={label?.en} className="hand-caption min-h-5 text-center font-semibold text-text">
+          <span key={label} className="hand-caption min-h-5 text-center font-semibold text-text">
             {label ? tl(label) : ""}
           </span>
           {controls && frames.length > 1 && (
             <>
-              <button type="button" className={arrow} aria-label={t("Next position", "Position suivante")} onClick={() => jump(1)}>
+              <button type="button" className={arrow} aria-label="Position suivante" onClick={() => jump(1)}>
                 <ChevronRight size={18} />
               </button>
-              {!driven && <button type="button" className="rounded-full p-2 hover:bg-surface-2" aria-label={playing ? t("Pause animation", "Mettre l'animation en pause") : t("Play animation", "Lancer l'animation")} onClick={() => { looking.current = false; setPlaying((x) => !x); }}>
+              {!driven && <button type="button" className="rounded-full p-2 hover:bg-surface-2" aria-label={playing ? "Mettre l'animation en pause" : "Lancer l'animation"} onClick={() => { looking.current = false; setPlaying((x) => !x); }}>
                 {playing ? <Pause size={16} /> : <Play size={16} />}
               </button>}
             </>
@@ -301,7 +301,7 @@ export function HandIllustration({ kind, className, controls = false, size = "md
       )}
       {canTurn && controls && size === "lg" && state === "ready" && (
         <p className="mt-2 flex items-center justify-center gap-1.5 text-xs text-muted">
-          <Rotate3d size={14} aria-hidden="true" /> {t("Slide sideways to turn the hand", "Glissez sur le côté pour tourner la main")}
+          <Rotate3d size={14} aria-hidden="true" /> Glissez sur le côté pour tourner la main
         </p>
       )}
     </figure>
@@ -310,7 +310,6 @@ export function HandIllustration({ kind, className, controls = false, size = "md
 
 /** Static hand used by the left/right recognition trainer. */
 export function LateralityHand({ right, palm, rotation }: { right: boolean; palm: boolean; rotation: number }) {
-  const { t } = usePrefs();
   const ref = useRef<HTMLCanvasElement>(null);
   const draw = () => {
     if (ref.current) stage.current?.draw(ref.current, { pose: LATERALITY_POSE, right, view: { az: palm ? 180 : 0, el: 0, tilt: rotation, zoom: 0.78, at: [0, 0.6, 0] } });
@@ -318,6 +317,6 @@ export function LateralityHand({ right, palm, rotation }: { right: boolean; palm
   const { stage, state } = useStage(draw);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(draw, [right, palm, rotation, state]);
-  if (state === "failed") return <p className="grid h-full place-items-center text-center text-sm text-muted">{t("This device can't show the 3D hand.", "Cet appareil ne peut pas afficher la main en 3D.")}</p>;
-  return <canvas ref={ref} className="block h-full w-full" role="img" aria-label={t("hand", "main")} />;
+  if (state === "failed") return <p className="grid h-full place-items-center text-center text-sm text-muted">Cet appareil ne peut pas afficher la main en 3D.</p>;
+  return <canvas ref={ref} className="block h-full w-full" role="img" aria-label="main" />;
 }

@@ -1,13 +1,12 @@
 // Every exercise as real joint angles. Frames with a label are the positions the person steps through.
 import type { FingerPose, HandPose, Shot, ThumbPose, View } from "./hand3d";
-import type { IllustrationKind, L } from "./types";
+import type { IllustrationKind } from "./types";
 
-const l = (en: string, fr: string): L => ({ en, fr });
 type Four<T> = [T, T, T, T];
 
 export interface HandFrame {
   pose: HandPose;
-  label?: L;
+  label?: string;
   /** progress of the object in the scene */
   x?: number;
 }
@@ -46,13 +45,13 @@ export const PINCH: Four<{ f: FingerPose; t: ThumbPose }> = [
 const pinch = (n: number): HandPose => ({ f: EASY.f.map((q, i) => (i === n ? PINCH[n].f : { ...q, mcp: 8, pip: 14, dip: 8 })) as Four<FingerPose>, t: PINCH[n].t });
 
 const LBL = {
-  straight: l("Straight hand", "Main tendue"),
-  hook: l("Hook fist", "Poing en crochet"),
-  full: l("Full fist", "Poing complet"),
-  table: l("Tabletop", "Table"),
-  sfist: l("Straight fist", "Poing à plat"),
-  neutral: l("Neutral", "Neutre"),
-  open: l("Open", "Ouverte"),
+  straight: "Main tendue",
+  hook: "Poing en crochet",
+  full: "Poing complet",
+  table: "Table",
+  sfist: "Poing à plat",
+  neutral: "Neutre",
+  open: "Ouverte",
 };
 
 export const FRAMES: Record<IllustrationKind, HandFrame[]> = {
@@ -68,29 +67,29 @@ export const FRAMES: Record<IllustrationKind, HandFrame[]> = {
   "straight-fist": [{ pose: STRAIGHT, label: LBL.straight }, { pose: FLAT_FIST, label: LBL.sfist }],
   "gentle-fist": [
     { pose: EASY, label: LBL.open },
-    { pose: hand(50, 66, 34, RELAXED, THUMB_OUT), label: l("Gentle curl — stop at a light stretch", "Enroulement doux — arrêtez à un léger étirement") },
+    { pose: hand(50, 66, 34, RELAXED, THUMB_OUT), label: "Enroulement doux" },
   ],
   "finger-bend": [
-    { pose: oneBent(-1), label: l("All straight", "Tous tendus") },
-    { pose: oneBent(0), label: l("Index", "Index") },
-    { pose: oneBent(1), label: l("Middle", "Majeur") },
-    { pose: oneBent(2), label: l("Ring", "Annulaire") },
-    { pose: oneBent(3), label: l("Little", "Auriculaire") },
+    { pose: oneBent(-1), label: "Tous tendus" },
+    { pose: oneBent(0), label: "Index" },
+    { pose: oneBent(1), label: "Majeur" },
+    { pose: oneBent(2), label: "Annulaire" },
+    { pose: oneBent(3), label: "Auriculaire" },
   ],
   "thumb-opposition": [
     { pose: EASY, label: LBL.open },
-    { pose: pinch(0), label: l("Thumb → index", "Pouce → index") },
-    { pose: pinch(1), label: l("Thumb → middle", "Pouce → majeur") },
-    { pose: pinch(2), label: l("Thumb → ring", "Pouce → annulaire") },
-    { pose: pinch(3), label: l("Thumb → little", "Pouce → auriculaire") },
+    { pose: pinch(0), label: "Pouce → index" },
+    { pose: pinch(1), label: "Pouce → majeur" },
+    { pose: pinch(2), label: "Pouce → annulaire" },
+    { pose: pinch(3), label: "Pouce → auriculaire" },
   ],
-  "finger-spread": [{ pose: hand(3, 4, 3), label: l("Together", "Serrés") }, { pose: hand(2, 3, 2, APART, { opp: -6, ab: 0, mcp: 0, ip: 0 }), label: l("Spread", "Écartés") }],
-  "wrist-flexion": [{ pose: { ...EASY, wrist: 0 }, label: LBL.neutral }, { pose: { ...EASY, wrist: 50 }, label: l("Bend down", "Pliez vers le bas") }],
-  "wrist-extension": [{ pose: { ...EASY, wrist: 0 }, label: LBL.neutral }, { pose: { ...hand(18, 26, 14, RELAXED, THUMB_OUT), wrist: -40 }, label: l("Lift up", "Relevez") }],
-  "radial-deviation": [{ pose: { ...FLAT, dev: 0 }, label: LBL.neutral }, { pose: { ...FLAT, dev: 15 }, label: l("Toward thumb", "Vers le pouce") }],
-  "ulnar-deviation": [{ pose: { ...FLAT, dev: 0 }, label: LBL.neutral }, { pose: { ...FLAT, dev: -22 }, label: l("Toward little finger", "Vers l'auriculaire") }],
-  pronation: [{ pose: { ...FLAT, roll: -90 }, label: l("Thumb up", "Pouce vers le haut") }, { pose: { ...FLAT, roll: -10 }, label: l("Palm down", "Paume vers le bas") }],
-  supination: [{ pose: { ...FLAT, roll: -90 }, label: l("Thumb up", "Pouce vers le haut") }, { pose: { ...FLAT, roll: -170 }, label: l("Palm up", "Paume vers le haut") }],
+  "finger-spread": [{ pose: hand(3, 4, 3), label: "Serrés" }, { pose: hand(2, 3, 2, APART, { opp: -6, ab: 0, mcp: 0, ip: 0 }), label: "Écartés" }],
+  "wrist-flexion": [{ pose: { ...EASY, wrist: 0 }, label: LBL.neutral }, { pose: { ...EASY, wrist: 50 }, label: "Pliez vers le bas" }],
+  "wrist-extension": [{ pose: { ...EASY, wrist: 0 }, label: LBL.neutral }, { pose: { ...hand(18, 26, 14, RELAXED, THUMB_OUT), wrist: -40 }, label: "Relevez" }],
+  "radial-deviation": [{ pose: { ...FLAT, dev: 0 }, label: LBL.neutral }, { pose: { ...FLAT, dev: 15 }, label: "Vers le pouce" }],
+  "ulnar-deviation": [{ pose: { ...FLAT, dev: 0 }, label: LBL.neutral }, { pose: { ...FLAT, dev: -22 }, label: "Vers l'auriculaire" }],
+  pronation: [{ pose: { ...FLAT, roll: -90 }, label: "Pouce vers le haut" }, { pose: { ...FLAT, roll: -10 }, label: "Paume vers le bas" }],
+  supination: [{ pose: { ...FLAT, roll: -90 }, label: "Pouce vers le haut" }, { pose: { ...FLAT, roll: -170 }, label: "Paume vers le haut" }],
   "dumbbell-flexion": [{ pose: { ...HOLD_BAR, wrist: 0 } }, { pose: { ...HOLD_BAR, wrist: 30 } }],
   "dumbbell-extension": [{ pose: { ...HOLD_BAR, wrist: 0 } }, { pose: { ...HOLD_BAR, wrist: -30 } }],
   "dumbbell-deviation": [{ pose: { ...HOLD_BAR, dev: 0 } }, { pose: { ...HOLD_BAR, dev: 12 } }],

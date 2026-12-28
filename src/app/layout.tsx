@@ -20,7 +20,7 @@ const serif = localFont({ src: [{ path: "./fonts/instrument-serif-italic.woff2",
 
 export const metadata: Metadata = {
   title: "HandRecovery",
-  description: "Compagnon personnel de suivi de rééducation de la main. Données privées, stockées sur l'appareil. Pas un dispositif médical.",
+  description: "Compagnon personnel de suivi de rééducation de la main. Données privées, stockées sur l'appareil.",
   manifest: withBase("/manifest.webmanifest"),
   appleWebApp: { capable: true, title: "HandRecovery", statusBarStyle: "default", startupImage: [{ url: withBase("/icons/splash-iphone15pro.png"), media: "(prefers-color-scheme: light) and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" }, { url: withBase("/icons/splash-iphone15pro-dark.png"), media: "(prefers-color-scheme: dark) and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)" }] },
   other: { "apple-mobile-web-app-capable": "yes" },
@@ -35,7 +35,7 @@ export const viewport: Viewport = {
 
 // Applies the saved theme before first paint to avoid a flash.
 // The theme-color tag is made here, not by Next, which would reset it to the phone's theme on every page change.
-const themeScript = `var m=document.createElement('meta');m.name='theme-color';m.content='#F7FAF8';document.head.appendChild(m);try{var p=JSON.parse(localStorage.getItem('hr-prefs')||'{}');var t=p.theme||'system';if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');m.content='#0E1310';}if(p.lang)document.documentElement.lang=p.lang;}catch(e){}`;
+const themeScript = `var m=document.createElement('meta');m.name='theme-color';m.content='#F7FAF8';document.head.appendChild(m);try{var p=JSON.parse(localStorage.getItem('hr-prefs')||'{}');var t=p.theme||'system';if(t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark');m.content='#0E1310';}}catch(e){}`;
 
 // "black-translucent" is deprecated by Apple (WebKit bug 317153): iOS shades the top and always draws a white clock.
 // It is fixed when the icon is added, so copies installed before this change keep it. They are the only ones with a

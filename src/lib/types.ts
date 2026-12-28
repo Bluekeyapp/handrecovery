@@ -1,13 +1,6 @@
 // HandRecovery data model.
 // All records live locally in IndexedDB (see db.ts). Nothing is sent to a server.
 
-export type Lang = "en" | "fr";
-/** A bilingual string. */
-export interface L {
-  en: string;
-  fr: string;
-}
-
 export type ExerciseCategory = "finger" | "wrist" | "crps" | "strength";
 
 export type IllustrationKind =
@@ -46,37 +39,28 @@ export interface ReferenceDose {
   /** seconds each position is held */
   holdSec: number;
   restSec: number;
-  /** human description of the reference range, e.g. "3–5 sequences" */
-  label: L;
 }
 
 export interface ExerciseDef {
   id: string;
   category: ExerciseCategory;
-  name: L;
-  area: L;
-  objective: L;
-  steps: L[];
+  name: string;
+  area: string;
+  objective: string;
+  steps: string[];
   difficulty: 1 | 2 | 3;
-  equipment: L;
-  /** exercise is a candidate for the user's dumbbells (still needs clearance) */
-  usesDumbbell?: boolean;
-  /** needs explicit resistance clearance before it can be used */
-  requiresResistance: boolean;
-  restrictions: L[];
-  mistakes: L[];
-  start: L;
-  stop: L;
+  equipment: string;
+  mistakes: string[];
+  start: string;
   reference?: ReferenceDose;
   illustration: IllustrationKind;
-  /** CRPS techniques: present as options to discuss with a CRPS‑experienced therapist */
-  therapistDiscussion?: boolean;
   /** "reps" = counted repetitions, "timed" = minutes of practice */
   mode: "reps" | "timed";
   /** unit word for one repetition, e.g. sequence / round */
-  repUnit?: L;
+  repUnit?: string;
 }
 
+/** "reference" = the starting dose, never changed. Older versions also stored "clinician". */
 export type DoseSource = "reference" | "clinician" | "user";
 
 export interface RoutineItem {
@@ -89,11 +73,10 @@ export interface RoutineItem {
   /** minutes, for timed exercises */
   minutes?: number;
   doseSource: DoseSource;
-  clinicianNote?: string;
 }
 
 export interface Routine {
-  sessionsPerDay: number; // 1–4
+  sessionsPerDay: number;
   sessionTimes: string[]; // "HH:MM" per session
   /** 0 = Sunday … 6 = Saturday */
   days: number[];
@@ -101,70 +84,16 @@ export interface Routine {
   updatedAt: string;
 }
 
-export interface Clearance {
-  movementAuthorised: boolean;
-  movementAuthorisedBy: string;
-  /** null = unknown / not yet confirmed */
-  fractureHealingConfirmed: boolean | null;
-  fractureHealingConfirmedBy: string;
-  fractureHealingDate: string;
-  latestXrayDate: string;
-  latestXrayNotes: string;
-  resistanceApproved: boolean;
-  resistanceApprovedBy: string;
-  resistanceApprovedDate: string;
-  /** exercise ids explicitly permitted by the clinician */
-  permittedResistanceExercises: string[];
-  /** maximum load (kg) the clinician has approved; null = no load approved */
-  maxLoadKg: number | null;
-  restrictions: string;
-  updatedAt: string;
-}
-
 /** The hand being rehabilitated. */
 export type Side = "left" | "right";
 
+/** Older versions also stored medical details here: they stay on the phone and in backups. */
 export interface Profile {
   hand: Side;
   displayName: string;
-  accidentDate: string;
-  surgeryDate: string;
-  primaryInjury: string;
-  hardware: string;
-  diagnosis: string;
-  painDuringExercise: string;
-  mechanicalBlock: string;
-  secondaryInjury: string;
-  notes: string;
 }
 
 export type Level = 0 | 1 | 2 | 3; // none / mild / moderate / severe
-
-export interface SymptomLog {
-  id?: number;
-  date: string; // YYYY-MM-DD
-  painBefore: number | null;
-  painAfter: number | null;
-  painMorning: number | null;
-  swelling: Level | null;
-  fingerStiffness: Level | null;
-  wristStiffness: Level | null;
-  touchSensitivity: Level | null;
-  colourChange: boolean;
-  temperatureChange: boolean;
-  numbness: boolean;
-  weakness: boolean;
-  /** thumb/finger crackling or new pain on movement, or sudden loss of bending/straightening (tendon near the plate) */
-  tendonSigns?: boolean;
-  /** fever, spreading redness/heat, or a leaking or reopening scar */
-  infectionSigns?: boolean;
-  /** Day the person said they had spoken to a clinician about that sign. Until then its warning stays. */
-  tendonHandledOn?: string;
-  infectionHandledOn?: string;
-  tolerance: "good" | "ok" | "poor" | null;
-  comments: string;
-  updatedAt?: string;
-}
 
 export interface FingerSet<T> {
   index: T;
@@ -192,7 +121,6 @@ export interface Measurement {
   ulnarDeviation: number | null;
   pronation: number | null;
   supination: number | null;
-  measuredBy: "self" | "clinician";
   method: "goniometer" | "estimate" | "photo";
   notes: string;
 }
@@ -205,7 +133,6 @@ export interface SessionItemLog {
   repsDone: number;
   minutesDone?: number;
   skipped: boolean;
-  discomfort: boolean;
 }
 
 export interface SessionLog {
@@ -215,11 +142,8 @@ export interface SessionLog {
   endedAt: string;
   slot: number; // index in routine.sessionTimes, -1 = extra
   items: SessionItemLog[];
-  painBefore: number | null;
-  painAfter: number | null;
   reducedLoad: boolean;
   stoppedEarly: boolean;
-  stopReason: string;
   notes: string;
 }
 
@@ -240,7 +164,6 @@ export interface StrengthLog {
   loadKg: number;
   sets: number;
   reps: number;
-  painAfter: number | null;
   notes: string;
 }
 
@@ -264,16 +187,6 @@ export interface MedicalDocument {
   mime: string;
   blob: Blob | null;
   createdAt: string;
-}
-
-export interface Question {
-  id?: number;
-  text: string;
-  answered: boolean;
-  answer: string;
-  answeredBy: string;
-  answeredDate: string;
-  order: number;
 }
 
 export interface Appointment {
@@ -319,13 +232,4 @@ export interface Reminders {
   evening?: ReminderSlot;
   weeklyMeasurement: ReminderSlot & { weekday: number };
   appointments: { enabled: boolean; hoursBefore: number };
-  assessment: { enabled: boolean; everyDays: number; time: string; /** day it was turned on or last shown */ since?: string };
-}
-
-export interface Alert {
-  id: string;
-  level: "info" | "caution" | "urgent";
-  title: L;
-  body: L;
-  date: string;
 }

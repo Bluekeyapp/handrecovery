@@ -6,7 +6,6 @@ import { twMerge } from "tailwind-merge";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
-import { usePrefs } from "@/lib/prefs";
 import type { Level } from "@/lib/types";
 
 /** Joins class names; later Tailwind utilities override conflicting earlier ones (e.g. w-32 over w-full). */
@@ -229,48 +228,12 @@ export function Segmented<T extends string | number>({ value, options, onChange,
   );
 }
 
-export function painColor(v: number): string {
-  if (v <= 3) return "var(--ok)";
-  if (v <= 6) return "var(--chart-3)";
-  return "var(--danger)";
-}
-
-/** 0–10 numeric rating scale with large touch targets. */
-export function PainScale({ value, onChange, label }: { value: number | null; onChange: (v: number | null) => void; label?: string }) {
-  const { t } = usePrefs();
-  return (
-    <div>
-      <div role="radiogroup" aria-label={label} className="grid grid-cols-11 gap-1">
-        {Array.from({ length: 11 }, (_, i) => (
-          <button
-            key={i}
-            type="button"
-            role="radio"
-            aria-checked={value === i}
-            aria-label={`${i}`}
-            onClick={() => onChange(value === i ? null : i)}
-            className={cn("tabular h-11 rounded-[10px] border text-sm font-bold transition-all", value === i ? "scale-105 border-transparent text-white dark:text-[#131a16]" : "border-border bg-surface hover:bg-surface-2")}
-            style={value === i ? { background: painColor(i) } : undefined}
-          >
-            {i}
-          </button>
-        ))}
-      </div>
-      <div className="mt-1 flex justify-between text-[11px] text-muted">
-        <span>{t("No pain", "Aucune douleur")}</span>
-        <span>{t("Worst imaginable", "Pire imaginable")}</span>
-      </div>
-    </div>
-  );
-}
-
-export function levelLabel(v: Level | null, t: (en: string, fr: string) => string): string {
+export function levelLabel(v: Level | null): string {
   if (v == null) return "—";
-  return [t("None", "Aucun"), t("Mild", "Léger"), t("Moderate", "Modéré"), t("Severe", "Sévère")][v];
+  return ["Aucun", "Léger", "Modéré", "Sévère"][v];
 }
 
 export function LevelPicker({ value, onChange, ariaLabel }: { value: Level | null; onChange: (v: Level | null) => void; ariaLabel?: string }) {
-  const { t } = usePrefs();
   return (
     <Segmented<Level>
       ariaLabel={ariaLabel}
@@ -278,7 +241,7 @@ export function LevelPicker({ value, onChange, ariaLabel }: { value: Level | nul
       even
       value={value}
       onChange={(v) => onChange(v === value ? null : v)}
-      options={([0, 1, 2, 3] as Level[]).map((v) => ({ value: v, label: levelLabel(v, t) }))}
+      options={([0, 1, 2, 3] as Level[]).map((v) => ({ value: v, label: levelLabel(v) }))}
     />
   );
 }
@@ -286,7 +249,7 @@ export function LevelPicker({ value, onChange, ariaLabel }: { value: Level | nul
 // ---------------------------------------------------------------------------
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
-  const { t } = usePrefs();
+  
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -311,7 +274,7 @@ export function Modal({ open, onClose, title, children, footer, wide }: { open: 
       >
         <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
           <h2 className="text-xl font-bold">{title}</h2>
-          <Button variant="outline" size="icon" onClick={onClose} aria-label={t("Close", "Fermer")}>
+          <Button variant="outline" size="icon" onClick={onClose} aria-label="Fermer">
             <X size={20} />
           </Button>
         </div>

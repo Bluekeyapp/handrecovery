@@ -48,3 +48,8 @@ export function exerciseSeconds(kind: IllustrationKind, d: { mode: "reps" | "tim
   if (d.mode === "timed") return (d.minutes ?? 2) * 60 + 15;
   return Math.round((d.sets * (PREP_MS + d.reps * repMs(kind, d.holdSec, slow))) / 1000 + Math.max(0, d.sets - 1) * d.restSec + 15);
 }
+
+/** Dose of a lighter session: half the repetitions, one set, shorter holds. */
+export function lighterDose(reps: number, sets: number, holdSec: number): { reps: number; sets: number; holdSec: number } {
+  return { reps: Math.max(1, Math.floor(reps / 2)), sets: Math.min(1, sets), holdSec: Math.ceil(holdSec / 2) };
+}

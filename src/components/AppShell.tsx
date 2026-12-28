@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Activity, CalendarCheck, ListChecks, Dumbbell, FileText, FolderHeart, Hand, LayoutDashboard, Menu, Ruler, Settings, WifiOff, X } from "lucide-react";
+import { CalendarCheck, ListChecks, Dumbbell, FolderHeart, Hand, LayoutDashboard, Menu, Ruler, Settings, WifiOff, X } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { usePrefs } from "@/lib/prefs";
-import { ensureInitialised, getDB, getKV, setKV } from "@/lib/db";
+import { ensureInitialised, getDB, getKV } from "@/lib/db";
 import { withBase } from "@/lib/basePath";
 import { cn, Button, ToastProvider } from "./ui";
 import { LogoMark } from "./Logo";
@@ -15,19 +14,17 @@ import { computeDueReminders, filterUnfired, markFired, showNotification } from 
 import { todayISO } from "@/lib/dates";
 import { protectStorage } from "@/lib/backup";
 
-type NavItem = { href: string; icon: typeof Hand; en: string; fr: string; sen?: string; sfr?: string; tab?: boolean };
-// Floating tab bar (Elo Fitness style) shows the four everyday sections; the rest live under "Plus".
+type NavItem = { href: string; icon: typeof Hand; label: string; tab?: boolean };
+// The tab bar shows the four everyday sections; the rest live under "Plus".
 const NAV: NavItem[] = [
-  { href: "/", icon: LayoutDashboard, en: "Dashboard", fr: "Tableau de bord", sen: "Home", sfr: "Accueil", tab: true },
-  { href: "/exercises/", icon: Hand, en: "My Exercises", fr: "Mes exercices", sen: "Exercises", sfr: "Exercices", tab: true },
-  { href: "/symptoms/", icon: Activity, en: "Pain & Symptoms", fr: "Douleur et symptômes", sen: "Pain", sfr: "Douleur", tab: true },
-  { href: "/mobility/", icon: Ruler, en: "Mobility Tracking", fr: "Suivi de mobilité", sen: "Progress", sfr: "Progrès", tab: true },
-  { href: "/routine/", icon: CalendarCheck, en: "Daily Routine", fr: "Routine du jour" },
-  { href: "/history/", icon: ListChecks, en: "My sessions", fr: "Mes séances" },
-  { href: "/strength/", icon: Dumbbell, en: "Strength & Equipment", fr: "Force et équipement" },
-  { href: "/reports/", icon: FileText, en: "Recovery Reports", fr: "Rapports" },
-  { href: "/records/", icon: FolderHeart, en: "Medical Records", fr: "Dossier médical" },
-  { href: "/settings/", icon: Settings, en: "Settings", fr: "Réglages" },
+  { href: "/", icon: LayoutDashboard, label: "Accueil", tab: true },
+  { href: "/exercises/", icon: Hand, label: "Exercices", tab: true },
+  { href: "/routine/", icon: CalendarCheck, label: "Routine", tab: true },
+  { href: "/mobility/", icon: Ruler, label: "Progrès", tab: true },
+  { href: "/history/", icon: ListChecks, label: "Mes séances" },
+  { href: "/strength/", icon: Dumbbell, label: "Force et équipement" },
+  { href: "/records/", icon: FolderHeart, label: "Rendez-vous et documents" },
+  { href: "/settings/", icon: Settings, label: "Réglages" },
 ];
 
 function isActive(path: string, href: string) {
@@ -47,7 +44,6 @@ function Brand() {
 }
 
 function ReminderEngine() {
-  const { t } = usePrefs();
   useEffect(() => {
     const check = async () => {
       const db = getDB();
@@ -55,21 +51,17 @@ function ReminderEngine() {
       if (!r.enabled) return;
       const today = todayISO();
       const [sessionsToday, measurements, appointments] = await Promise.all([db.sessions.where("date").equals(today).toArray(), db.measurements.toArray(), db.appointments.toArray()]);
-      const due = filterUnfired(computeDueReminders(new Date(), r, routine, sessionsToday, measurements, appointments, t));
+      const due = filterUnfired(computeDueReminders(new Date(), r, routine, sessionsToday, measurements, appointments));
       if (!due.length) return;
       // Never more than one notification at a time: the others follow at the next checks.
       const first = due[0];
       if (!(await showNotification(first.title, first.body))) return;
       markFired([first.key]);
-      if (first.key.endsWith(":assessment")) {
-        const now = await getKV("reminders");
-        await setKV("reminders", { ...now, assessment: { ...now.assessment, since: today } });
-      }
     };
     check();
     const id = setInterval(check, 60_000);
     return () => clearInterval(id);
-  }, [t]);
+  }, []);
   return null;
 }
 
@@ -120,7 +112,6 @@ function useAppUpdate(path: string) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { t, lang } = usePrefs();
   const path = usePathname() || "/";
   const [ready, setReady] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -128,7 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const meta = useLiveQuery(() => (ready ? getKV("meta") : undefined), [ready]);
 
   useEffect(() => {
-    ensureInitialised(lang).then(() => setReady(true));
+    ensureInitialised().then(() => setReady(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -184,10 +175,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <div className="flex items-center gap-2">
                 {!online && (
                   <span className="flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted shadow-[var(--shadow)]">
-                    <WifiOff size={14} /> {t("Offline", "Hors ligne")}
+                    <WifiOff size={14} /> Hors ligne
                   </span>
                 )}
-                <Link href="/settings/" aria-label={t("Settings", "Réglages")} className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface shadow-[var(--shadow)]">
+                <Link href="/settings/" aria-label="Réglages" className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface shadow-[var(--shadow)]">
                   <Settings size={17} />
                 </Link>
               </div>
@@ -196,13 +187,13 @@ export function AppShell({ children }: { children: ReactNode }) {
               {children}
             </div>
             <p className="mt-10 text-center text-xs text-muted">
-              {t("Your data stays on this device. Not a medical device.", "Vos données restent sur cet appareil. Ce n'est pas un dispositif médical.")}
+              Vos données restent sur cet appareil.
             </p>
           </main>
 
           {/* Floating pill tab bar, as in Elo Fitness */}
           <nav
-            aria-label={t("Main navigation", "Navigation principale")}
+            aria-label="Navigation principale"
             className="no-print fixed bottom-[var(--tabbar-bottom)] left-1/2 z-40 grid h-[var(--tabbar-h)] w-[min(524px,calc(100%-36px))] -translate-x-1/2 grid-cols-5 gap-1 rounded-full border border-border bg-[var(--bar-bg)] p-1.5 shadow-[var(--bar-shadow)] backdrop-blur-[16px]"
           >
             {tabs.map((n) => {
@@ -210,23 +201,23 @@ export function AppShell({ children }: { children: ReactNode }) {
               return (
                 <Link key={n.href} href={n.href} aria-current={active ? "page" : undefined} className={cn("flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[0.7rem] font-semibold transition-colors", active ? "bg-text text-on-text" : "text-muted")}>
                   <n.icon size={21} strokeWidth={2} />
-                  <span className="max-w-full truncate px-1">{lang === "fr" ? n.sfr : n.sen}</span>
+                  <span className="max-w-full truncate px-1">{n.label}</span>
                 </Link>
               );
             })}
             <button onClick={() => setMoreOpen(true)} aria-expanded={moreOpen} className={cn("flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[0.7rem] font-semibold transition-colors", moreActive ? "bg-text text-on-text" : "text-muted")}>
               <Menu size={21} />
-              {t("More", "Plus")}
+              Plus
             </button>
           </nav>
 
           {moreOpen && (
-            <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={t("More", "Plus")}>
+            <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Plus">
               <div className="sheet-dim absolute inset-0 backdrop-blur-[3px]" onClick={() => setMoreOpen(false)} />
               <div className="animate-in absolute inset-x-0 bottom-0 mx-auto max-h-[calc(100dvh-var(--top-strip)-8px)] max-w-[560px] overflow-y-auto rounded-t-[28px] border border-border bg-bg p-[18px] pb-[calc(18px+var(--safe-bottom))] shadow-[var(--shadow-lg)]">
                 <div className="mb-3 flex items-center justify-between">
-                  <span className="text-[1.2rem] font-bold tracking-[-0.03em]">{t("More", "Plus")}</span>
-                  <Button variant="outline" size="icon" onClick={() => setMoreOpen(false)} aria-label={t("Close", "Fermer")}>
+                  <span className="text-[1.2rem] font-bold tracking-[-0.03em]">Plus</span>
+                  <Button variant="outline" size="icon" onClick={() => setMoreOpen(false)} aria-label="Fermer">
                     <X size={20} />
                   </Button>
                 </div>
@@ -237,7 +228,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                         <span className="grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-accent">
                           <n.icon size={19} />
                         </span>
-                        {lang === "fr" ? n.fr : n.en}
+                        {n.label}
                         <span className="ml-auto text-muted" aria-hidden>
                           →
                         </span>

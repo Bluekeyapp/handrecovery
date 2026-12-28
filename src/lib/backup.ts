@@ -3,7 +3,7 @@
 
 import { DATA_TABLES, getDB, getKV, setKV, type HandRecoveryDB, type KVRow, type Meta } from "./db";
 import { addDays, localTime, todayISO, toISODate } from "./dates";
-import type { Measurement, MedicalDocument, SessionLog, StrengthLog, SymptomLog } from "./types";
+import type { Measurement, MedicalDocument, SessionLog, StrengthLog } from "./types";
 import { getExercise } from "./exercises";
 import { thumbReachCount } from "./stats";
 
@@ -73,8 +73,8 @@ export function validateBackup(x: unknown): x is BackupFile {
  * otherwise the ones on this phone exist nowhere else, so they stay.
  */
 export async function importBackup(file: BackupFile, db: HandRecoveryDB = getDB()): Promise<void> {
-  if (!validateBackup(file)) throw new Error("Not a HandRecovery backup file");
-  if (file.version > BACKUP_VERSION) throw new Error("Backup was made by a newer version of HandRecovery");
+  if (!validateBackup(file)) throw new Error("Ce fichier n'est pas une sauvegarde HandRecovery.");
+  if (file.version > BACKUP_VERSION) throw new Error("Cette sauvegarde vient d'une version plus récente de l'application.");
   const tableObjs = [db.kv, ...DATA_TABLES.map((n) => db.table(n))];
   await db.transaction("rw", tableObjs, async () => {
     const files = file.includesFiles ? [] : ((await db.table("documents").toArray()) as MedicalDocument[]).filter((d) => d.blob);
@@ -108,7 +108,7 @@ export async function importBackup(file: BackupFile, db: HandRecoveryDB = getDB(
 /** Makes the backup file, hands it to the browser, then remembers when. */
 export async function downloadBackup(includeFiles: boolean): Promise<void> {
   const file = await exportBackup(includeFiles);
-  downloadText(`handrecovery-backup-${todayISO()}.json`, JSON.stringify(file), "application/json");
+  downloadText(`handrecovery-sauvegarde-${todayISO()}.json`, JSON.stringify(file), "application/json");
   await setKV("meta", { ...(await getKV("meta")), lastBackupAt: file.exportedAt, lastBackupHadFiles: includeFiles, backupSnoozedUntil: "" });
 }
 
@@ -146,21 +146,17 @@ export function toCSV(headers: string[], rows: unknown[][]): string {
   return [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
 }
 
-export function symptomsCSV(list: SymptomLog[]): string {
-  return toCSV(
-    ["date", "pain_before", "pain_after", "pain_next_morning", "swelling_0_3", "finger_stiffness_0_3", "wrist_stiffness_0_3", "touch_sensitivity_0_3", "colour_change", "temperature_change", "numbness", "weakness", "tendon_signs", "infection_signs", "tolerance", "comments"],
-    [...list]
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .map((s) => [s.date, s.painBefore, s.painAfter, s.painMorning, s.swelling, s.fingerStiffness, s.wristStiffness, s.touchSensitivity, s.colourChange, s.temperatureChange, s.numbness, s.weakness, s.tendonSigns ?? false, s.infectionSigns ?? false, s.tolerance, s.comments]),
-  );
-}
+const oui = (v: boolean) => (v ? "oui" : "non");
+const FIST = { full: "complet", partial: "partiel", unable: "impossible" };
+const METHOD = { goniometer: "goniomètre", estimate: "estimation", photo: "photo" };
 
 export function measurementsCSV(list: Measurement[]): string {
+  const fingers = ["index", "middle", "ring", "little"] as const;
   return toCSV(
-    ["date", "hand", "fist", "tip_palm_index_cm", "tip_palm_middle_cm", "tip_palm_ring_cm", "tip_palm_little_cm", "thumb_to_index", "thumb_to_middle", "thumb_to_ring", "thumb_to_little", "individual_finger_movement_0_3", "finger_stiffness_0_3", "wrist_flexion_deg", "wrist_extension_deg", "radial_dev_deg", "ulnar_dev_deg", "pronation_deg", "supination_deg", "measured_by", "method", "notes"],
+    ["date", "main", "poing", "pulpe-paume index (cm)", "pulpe-paume majeur (cm)", "pulpe-paume annulaire (cm)", "pulpe-paume auriculaire (cm)", "pouce-index", "pouce-majeur", "pouce-annulaire", "pouce-auriculaire", "limitation des doigts (0-3)", "raideur des doigts (0-3)", "flexion du poignet (°)", "extension du poignet (°)", "inclinaison radiale (°)", "inclinaison ulnaire (°)", "pronation (°)", "supination (°)", "méthode", "notes"],
     [...list]
       .sort((a, b) => a.date.localeCompare(b.date))
-      .map((m) => [m.date, m.hand, m.fist, m.tipToPalm.index, m.tipToPalm.middle, m.tipToPalm.ring, m.tipToPalm.little, ...(["index", "middle", "ring", "little"] as const).map((f) => (thumbReachCount(m) == null ? null : m.thumbOpposition[f])), m.individualFingerMovement, m.fingerStiffness, m.wristFlexion, m.wristExtension, m.radialDeviation, m.ulnarDeviation, m.pronation, m.supination, m.measuredBy, m.method, m.notes]),
+      .map((m) => [m.date, m.hand === "right" ? "droite" : "gauche", m.fist && FIST[m.fist], ...fingers.map((f) => m.tipToPalm[f]), ...fingers.map((f) => (thumbReachCount(m) == null ? null : oui(m.thumbOpposition[f]))), m.individualFingerMovement, m.fingerStiffness, m.wristFlexion, m.wristExtension, m.radialDeviation, m.ulnarDeviation, m.pronation, m.supination, METHOD[m.method], m.notes]),
   );
 }
 
@@ -168,16 +164,16 @@ export function sessionsCSV(list: SessionLog[]): string {
   const rows: unknown[][] = [];
   for (const s of [...list].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
     for (const i of s.items) {
-      rows.push([s.date, localTime(s.startedAt), localTime(s.endedAt), s.slot, i.exerciseId, getExercise(i.exerciseId)?.name.en ?? "", i.plannedSets, i.plannedReps, i.setsDone, i.repsDone, i.minutesDone ?? "", i.skipped, i.discomfort, s.reducedLoad, s.stoppedEarly, s.stopReason, s.painBefore, s.painAfter, s.notes]);
+      rows.push([s.date, localTime(s.startedAt), localTime(s.endedAt), s.slot >= 0 ? s.slot + 1 : "supplémentaire", getExercise(i.exerciseId)?.name ?? i.exerciseId, i.plannedSets, i.plannedReps, i.setsDone, i.repsDone, i.minutesDone ?? "", oui(i.skipped), oui(s.reducedLoad), oui(s.stoppedEarly), s.notes]);
     }
   }
-  return toCSV(["date", "started_at", "ended_at", "slot", "exercise_id", "exercise", "planned_sets", "planned_reps", "sets_done", "reps_done", "minutes_done", "skipped", "discomfort", "reduced_load", "stopped_early", "stop_reason", "pain_before", "pain_after", "notes"], rows);
+  return toCSV(["date", "début", "fin", "séance", "exercice", "séries prévues", "répétitions prévues", "séries faites", "répétitions faites", "minutes faites", "passé", "séance allégée", "arrêtée avant la fin", "notes"], rows);
 }
 
 export function strengthCSV(list: StrengthLog[]): string {
   return toCSV(
-    ["date", "exercise_id", "exercise", "load_kg", "sets", "reps", "pain_after", "notes"],
-    [...list].sort((a, b) => a.date.localeCompare(b.date)).map((s) => [s.date, s.exerciseId, getExercise(s.exerciseId)?.name.en ?? "", s.loadKg, s.sets, s.reps, s.painAfter, s.notes]),
+    ["date", "exercice", "charge (kg)", "séries", "répétitions", "notes"],
+    [...list].sort((a, b) => a.date.localeCompare(b.date)).map((s) => [s.date, getExercise(s.exerciseId)?.name ?? s.exerciseId, s.loadKg, s.sets, s.reps, s.notes]),
   );
 }
 
