@@ -4,7 +4,7 @@
 // Each reminder fires at most once per day/slot, and is skipped when the task is already done.
 
 import { withBase } from "./basePath";
-import type { Measurement, Reminders, Routine, SessionLog } from "./types";
+import type { Reminders, Routine, SessionLog } from "./types";
 import { addDays, parseISODate, todayISO } from "./dates";
 
 const FIRED_KEY = "hr-reminders-fired";
@@ -43,7 +43,6 @@ export function computeDueReminders(
   r: Reminders,
   routine: Routine,
   sessionsToday: SessionLog[],
-  measurements: Measurement[],
 ): DueReminder[] {
   if (!r.enabled) return [];
   const today = todayISO();
@@ -61,12 +60,6 @@ export function computeDueReminders(
     });
     if (already) continue;
     due.push({ key: `${today}:session${s.slot}:${s.time}`, title: `Séance de rééducation ${s.slot + 1} · ${s.time}`, body: "C'est l'heure de votre séance." });
-  }
-
-  const wm = r.weeklyMeasurement;
-  if (wm.enabled && now.getDay() === wm.weekday && inWindow(wm.time)) {
-    const recent = measurements.some((m) => m.date > addDays(today, -6));
-    if (!recent) due.push({ key: `${today}:weekly`, title: "Mesures hebdomadaires", body: "Notez la mobilité de vos doigts et de votre poignet." });
   }
 
   return due;
@@ -133,9 +126,6 @@ export function buildICS(r: Reminders, routine: Routine): string {
     for (const s of sessionReminders(r, routine)) {
       if (s.enabled) ev(`session-${s.slot + 1}`, localDT(start, s.time), `HandRecovery – séance ${s.slot + 1}`, desc, `FREQ=WEEKLY;BYDAY=${days}`);
     }
-  }
-  if (r.weeklyMeasurement.enabled) {
-    ev("weekly", localDT(firstOn([r.weeklyMeasurement.weekday]), r.weeklyMeasurement.time), "HandRecovery – mesures hebdomadaires", "Notez la mobilité des doigts et du poignet.", `FREQ=WEEKLY;BYDAY=${DAY[r.weeklyMeasurement.weekday]}`, 10);
   }
   lines.push("END:VCALENDAR");
   return lines.join("\r\n");

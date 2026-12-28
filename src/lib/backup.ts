@@ -3,9 +3,8 @@
 
 import { DATA_TABLES, getDB, getKV, setKV, type HandRecoveryDB, type KVRow, type Meta } from "./db";
 import { addDays, localTime, todayISO, toISODate } from "./dates";
-import type { Measurement, MedicalDocument, SessionLog, StrengthLog } from "./types";
+import type { MedicalDocument, SessionLog, StrengthLog } from "./types";
 import { getExercise } from "./exercises";
-import { thumbReachCount } from "./stats";
 
 export const BACKUP_FORMAT = "handrecovery-backup";
 export const BACKUP_VERSION = 1;
@@ -147,18 +146,6 @@ export function toCSV(headers: string[], rows: unknown[][]): string {
 }
 
 const oui = (v: boolean) => (v ? "oui" : "non");
-const FIST = { full: "complet", partial: "partiel", unable: "impossible" };
-const METHOD = { goniometer: "goniomètre", estimate: "estimation", photo: "photo" };
-
-export function measurementsCSV(list: Measurement[]): string {
-  const fingers = ["index", "middle", "ring", "little"] as const;
-  return toCSV(
-    ["date", "main", "poing", "pulpe-paume index (cm)", "pulpe-paume majeur (cm)", "pulpe-paume annulaire (cm)", "pulpe-paume auriculaire (cm)", "pouce-index", "pouce-majeur", "pouce-annulaire", "pouce-auriculaire", "limitation des doigts (0-3)", "raideur des doigts (0-3)", "flexion du poignet (°)", "extension du poignet (°)", "inclinaison radiale (°)", "inclinaison ulnaire (°)", "pronation (°)", "supination (°)", "méthode", "notes"],
-    [...list]
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .map((m) => [m.date, m.hand === "right" ? "droite" : "gauche", m.fist && FIST[m.fist], ...fingers.map((f) => m.tipToPalm[f]), ...fingers.map((f) => (thumbReachCount(m) == null ? null : oui(m.thumbOpposition[f]))), m.individualFingerMovement, m.fingerStiffness, m.wristFlexion, m.wristExtension, m.radialDeviation, m.ulnarDeviation, m.pronation, m.supination, METHOD[m.method], m.notes]),
-  );
-}
 
 export function sessionsCSV(list: SessionLog[]): string {
   const rows: unknown[][] = [];

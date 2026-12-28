@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { backupDue, exportBackup, importBackup, measurementsCSV, sessionsCSV, validateBackup } from "@/lib/backup";
+import { backupDue, exportBackup, importBackup, sessionsCSV, validateBackup } from "@/lib/backup";
 import { addDays, localTime } from "@/lib/dates";
 import { HandRecoveryDB, KV_DEFAULTS, ensureInitialised, getKV, startProfile } from "@/lib/db";
 import { DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultRoutineItem } from "@/lib/defaults";
@@ -8,13 +8,10 @@ import { EXERCISES } from "@/lib/exercises";
 import { buildICS, computeDueReminders, resizeSessionTimes, sessionReminders } from "@/lib/reminders";
 import { closestSlot, deleteSession, saveSession, updateSession } from "@/lib/sessions";
 import { forHand } from "@/lib/side";
-import { compareMeasurements, thumbReachCount } from "@/lib/stats";
-import type { Measurement, Reminders, SessionLog } from "@/lib/types";
+import type { Reminders, SessionLog } from "@/lib/types";
 
 const T = "2026-12-20";
 const ses = (p: Partial<SessionLog> = {}): SessionLog => ({ date: T, startedAt: "", endedAt: "", slot: 0, items: [{ exerciseId: "tendon-gliding", plannedSets: 1, plannedReps: 3, setsDone: 1, repsDone: 3, skipped: false }], reducedLoad: false, stoppedEarly: false, notes: "", ...p });
-const none = { index: false, middle: false, ring: false, little: false };
-const meas = (date: string, p: Partial<Measurement> = {}): Measurement => ({ date, hand: "left", fist: null, tipToPalm: { index: null, middle: null, ring: null, little: null }, thumbOpposition: none, individualFingerMovement: null, fingerStiffness: null, wristFlexion: null, wristExtension: null, radialDeviation: null, ulnarDeviation: null, pronation: null, supination: null, method: "estimate", notes: "", ...p });
 const at = (h: number, m: number) => { const d = new Date(); d.setHours(h, m, 0, 0); return d; };
 
 describe("exercises", () => {
@@ -41,13 +38,13 @@ describe("exercises", () => {
 
 describe("reminders", () => {
   const routine = { ...DEFAULT_ROUTINE, sessionsPerDay: 3, sessionTimes: ["07:30", "13:00", "20:00"] };
-  const on: Reminders = { ...DEFAULT_REMINDERS, enabled: true, weeklyMeasurement: { ...DEFAULT_REMINDERS.weeklyMeasurement, enabled: false } };
+  const on: Reminders = { ...DEFAULT_REMINDERS, enabled: true };
   it("fire at the session time, unless that session is done", () => {
-    expect(computeDueReminders(at(7, 35), on, routine, [], [])).toHaveLength(1);
-    expect(computeDueReminders(at(9, 5), on, routine, [], [])).toHaveLength(0);
+    expect(computeDueReminders(at(7, 35), on, routine, [])).toHaveLength(1);
+    expect(computeDueReminders(at(9, 5), on, routine, [])).toHaveLength(0);
     const done = [ses({ startedAt: at(12, 30).toISOString() })];
-    expect(computeDueReminders(at(7, 35), on, routine, done, [])).toHaveLength(0);
-    expect(computeDueReminders(at(13, 5), on, routine, done, [])).toHaveLength(1);
+    expect(computeDueReminders(at(7, 35), on, routine, done)).toHaveLength(0);
+    expect(computeDueReminders(at(13, 5), on, routine, done)).toHaveLength(1);
   });
   it("the calendar has every session at its time, on a chosen day", () => {
     const other = (new Date().getDay() + 3) % 7;
@@ -76,26 +73,6 @@ describe("which session was it", () => {
   });
 });
 
-describe("measurements", () => {
-  const change = (key: string, ...l: Measurement[]) => compareMeasurements(l).find((c) => c.metric.key === key)!;
-  const flex = (date: string, wristFlexion: number, method: Measurement["method"], hand: Measurement["hand"] = "left") => meas(date, { wristFlexion, method, hand });
-  it("are compared only when taken the same way, on the same hand", () => {
-    expect(change("wristFlexion", flex("2026-12-01", 30, "estimate"), flex("2026-12-08", 60, "goniometer"))).toMatchObject({ direction: null, notComparable: true });
-    expect(change("wristFlexion", flex("2026-12-01", 30, "estimate"), flex("2026-12-02", 40, "goniometer"), flex("2026-12-08", 50, "goniometer"))).toMatchObject({ first: 40, delta: 10, direction: "better" });
-    expect(change("wristFlexion", flex("2026-12-01", 30, "goniometer", "right"), flex("2026-12-08", 60, "goniometer")).direction).toBeNull();
-  });
-  it("need a bigger change for an estimate", () => {
-    expect(change("wristFlexion", flex("2026-12-01", 30, "estimate"), flex("2026-12-08", 38, "estimate")).direction).toBe("same");
-    expect(change("wristFlexion", flex("2026-12-01", 30, "goniometer"), flex("2026-12-08", 38, "goniometer")).direction).toBe("better");
-  });
-  it("a thumb reach left blank is not a decline, a checked one can be", () => {
-    const three = meas("2026-12-01", { thumbOpposition: { ...none, index: true, middle: true, ring: true } });
-    expect(change("thumbReach", three, meas("2026-12-08", { fist: "partial" }))).toMatchObject({ latest: 3, direction: null });
-    expect(thumbReachCount(meas(T, { thumbChecked: true }))).toBe(0);
-    expect(change("thumbReach", three, meas("2026-12-08", { thumbChecked: true }))).toMatchObject({ latest: 0, direction: "worse" });
-  });
-});
-
 describe("exports", () => {
   it("are in French, with the phone's time and safe commas", () => {
     const nine = new Date(2026, 11, 20, 9, 0).toISOString();
@@ -105,7 +82,6 @@ describe("exports", () => {
     expect(row).toContain("2026-12-20,09:00");
     expect(row).toContain("Glissement des tendons");
     expect(row).toContain('"dit ""aïe"", puis repos"');
-    expect(measurementsCSV([meas(T, { fist: "partial" })])).toContain("2026-12-20,gauche,partiel");
   });
 });
 
@@ -149,10 +125,11 @@ describe("stored data", () => {
     await deleteSession(s, db);
     expect(await db.sessions.count()).toBe(0);
   });
-  it("what older versions stored (pain, questions, appointments, clearance, profile) stays, and is in the backups", async () => {
+  it("what older versions stored (pain, questions, appointments, measurements, clearance, profile) stays, and is in the backups", async () => {
     await db.symptoms.add({ date: T, painBefore: 3 });
     await db.questions.add({ text: "?", order: 0 });
     await db.appointments.add({ date: T, time: "10:00" });
+    await db.measurements.add({ date: T, wristFlexion: 40 });
     await db.kv.put({ key: "clearance", value: { restrictions: "r" } });
     await db.kv.put({ key: "profile", value: { hand: "left", displayName: "A", diagnosis: "d" } });
     await startProfile("left", db);
@@ -163,6 +140,7 @@ describe("stored data", () => {
     expect(await other.symptoms.toArray()).toMatchObject([{ painBefore: 3 }]);
     expect(await other.questions.count()).toBe(1);
     expect(await other.appointments.count()).toBe(1);
+    expect(await other.measurements.toArray()).toMatchObject([{ wristFlexion: 40 }]);
     expect((await other.kv.get("clearance"))?.value).toEqual({ restrictions: "r" });
     expect(await getKV("profile", other)).toMatchObject({ displayName: "A", diagnosis: "d" });
   });

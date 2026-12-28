@@ -93,38 +93,6 @@ export interface Profile {
   displayName: string;
 }
 
-export type Level = 0 | 1 | 2 | 3; // none / mild / moderate / severe
-
-export interface FingerSet<T> {
-  index: T;
-  middle: T;
-  ring: T;
-  little: T;
-}
-
-export interface Measurement {
-  id?: number;
-  date: string;
-  hand: Side;
-  fist: "full" | "partial" | "unable" | null;
-  /** fingertip-to-distal-palmar-crease distance, cm (null = not measured) */
-  tipToPalm: FingerSet<number | null>;
-  thumbOpposition: FingerSet<boolean>;
-  /** true once thumb reach was really checked, so that "reaches none" differs from "not filled in" */
-  thumbChecked?: boolean;
-  /** 0 = moves freely … 3 = very limited */
-  individualFingerMovement: Level | null;
-  fingerStiffness: Level | null;
-  wristFlexion: number | null;
-  wristExtension: number | null;
-  radialDeviation: number | null;
-  ulnarDeviation: number | null;
-  pronation: number | null;
-  supination: number | null;
-  method: "goniometer" | "estimate" | "photo";
-  notes: string;
-}
-
 export interface SessionItemLog {
   exerciseId: string;
   plannedSets: number;
@@ -180,11 +148,12 @@ export interface MedicalDocument {
   createdAt: string;
 }
 
+/** Photos and videos added in older versions. New ones can no longer be added. */
 export interface MediaItem {
   id?: number;
   date: string;
   kind: "photo" | "video";
-  view: string; // e.g. "Fist – side view"
+  view: string;
   mime: string;
   blob: Blob;
   note: string;
@@ -211,5 +180,4 @@ export interface Reminders {
   morning?: ReminderSlot;
   afternoon?: ReminderSlot;
   evening?: ReminderSlot;
-  weeklyMeasurement: ReminderSlot & { weekday: number };
 }

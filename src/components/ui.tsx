@@ -6,7 +6,6 @@ import { twMerge } from "tailwind-merge";
 import { X } from "lucide-react";
 import { createPortal } from "react-dom";
 import { Children, createContext, isValidElement, useCallback, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from "react";
-import type { Level } from "@/lib/types";
 
 /** Joins class names; later Tailwind utilities override conflicting earlier ones (e.g. w-32 over w-full). */
 export function cn(...inputs: ClassValue[]) {
@@ -60,16 +59,6 @@ export function CardTitle({ children, icon, action, className }: { children: Rea
         {children}
       </h2>
       {action}
-    </div>
-  );
-}
-
-/** Elo "section-title": bold heading on the page background with a muted note on the right. */
-export function SectionTitle({ children, note, className }: { children: ReactNode; note?: ReactNode; className?: string }) {
-  return (
-    <div className={cn("mb-3 flex items-baseline justify-between gap-3", className)}>
-      <h2 className="text-[1.2rem] font-bold">{children}</h2>
-      {note && <span className="text-[0.85rem] text-muted">{note}</span>}
     </div>
   );
 }
@@ -235,24 +224,6 @@ export function Segmented<T extends string | number>({ value, options, onChange,
   );
 }
 
-export function levelLabel(v: Level | null): string {
-  if (v == null) return "—";
-  return ["Aucun", "Léger", "Modéré", "Sévère"][v];
-}
-
-export function LevelPicker({ value, onChange, ariaLabel }: { value: Level | null; onChange: (v: Level | null) => void; ariaLabel?: string }) {
-  return (
-    <Segmented<Level>
-      ariaLabel={ariaLabel}
-      size="sm"
-      even
-      value={value}
-      onChange={(v) => onChange(v === value ? null : v)}
-      options={([0, 1, 2, 3] as Level[]).map((v) => ({ value: v, label: levelLabel(v) }))}
-    />
-  );
-}
-
 // ---------------------------------------------------------------------------
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -331,16 +302,6 @@ export function PageHeader({ title, accent, subtitle, action }: { title: ReactNo
       {subtitle && <p className="mt-1.5 text-muted">{subtitle}</p>}
       {action && <div className="mt-4 flex flex-wrap gap-2">{action}</div>}
     </header>
-  );
-}
-
-export function Stat({ label, value, sub, tone }: { label: ReactNode; value: ReactNode; sub?: ReactNode; tone?: Tone }) {
-  return (
-    <div className="min-w-0">
-      <div className="text-[0.78rem] text-muted">{label}</div>
-      <div className={cn("tabular mt-0.5 text-[1.45rem] font-bold tracking-[-0.03em]", tone && toneText[tone])}>{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-muted">{sub}</div>}
-    </div>
   );
 }
 

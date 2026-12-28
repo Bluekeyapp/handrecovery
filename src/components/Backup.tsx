@@ -15,7 +15,7 @@ export function BackupReminder() {
   const toast = useToast();
   const own = useLiveQuery(async () => {
     const db = getDB();
-    const lists = await Promise.all([db.sessions.toArray(), db.measurements.toArray(), db.strength.toArray()]);
+    const lists = await Promise.all([db.sessions.toArray(), db.strength.toArray()]);
     const files = (await db.documents.filter((d) => !!d.blob).count()) + (await db.media.count());
     return { days: lists.flatMap((l) => (l as { date: string }[]).map((x) => x.date)), files };
   }, []);

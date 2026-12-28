@@ -7,7 +7,6 @@ import type {
   LateralityResult,
   MediaItem,
   MedicalDocument,
-  Measurement,
   Profile,
   Reminders,
   Routine,
@@ -52,7 +51,8 @@ export class HandRecoveryDB extends Dexie {
   kv!: Table<KVRow, string>;
   /** No longer used: kept, like the questions and appointments, so that what was entered before is still in the backups. */
   symptoms!: Table<Record<string, unknown>, number>;
-  measurements!: Table<Measurement, number>;
+  /** Kept for the same reason. */
+  measurements!: Table<Record<string, unknown>, number>;
   sessions!: Table<SessionLog, number>;
   strength!: Table<StrengthLog, number>;
   equipment!: Table<Equipment, number>;

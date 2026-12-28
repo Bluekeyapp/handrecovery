@@ -28,5 +28,4 @@ export const DEFAULT_ROUTINE: Routine = {
 
 export const DEFAULT_REMINDERS: Reminders = {
   enabled: false,
-  weeklyMeasurement: { enabled: true, time: "10:00", weekday: 0 },
 };

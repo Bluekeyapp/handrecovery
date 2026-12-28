@@ -19,7 +19,6 @@ Tout est enregistré uniquement dans le téléphone : pas de compte, rien n'est 
 | Bibliothèque de 28 exercices avec une main 3D animée | `src/app/exercises`, `src/lib/exercises.ts`, `src/components/HandIllustration.tsx`, `src/lib/handPoses.ts` (positions), `src/lib/hand3d.ts` (rendu) |
 | Routine et séance guidée (minuteur, répétitions, sons, repos, pause) | `src/app/routine`, `src/app/session` |
 | Rythme des exercices : une seule horloge pour le minuteur et la main en 3D | `src/lib/pace.ts`, `src/lib/player.ts`, `src/lib/cues.ts` |
-| Mesures de mobilité, photos et vidéos privées | `src/app/mobility` |
 | Force : équipement, charges et répétitions | `src/app/strength` |
 | Séances enregistrées : corriger, supprimer, reprendre | `src/app/history`, `src/lib/sessions.ts` |
 | Rappels, agenda (.ics), sauvegarde, CSV, suppression totale | `src/app/settings`, `src/lib/reminders.ts`, `src/lib/backup.ts` |
@@ -29,8 +28,8 @@ Technologies : Next.js (export statique), React, TypeScript, Tailwind CSS v4, De
 ## Données et confidentialité
 
 - Tout est stocké dans IndexedDB, dans le navigateur. Pas de compte, pas de serveur, pas de statistiques, aucun appel à un service tiers.
-- Les sauvegardes sont des fichiers JSON que vous téléchargez vous-même ; photos et fichiers n'y sont inclus que si vous le choisissez.
-- Ce que les anciennes versions enregistraient (douleur, symptômes, questions, rendez-vous, autorisations, profil médical) n'est plus affiché, mais reste sur le téléphone et dans les sauvegardes.
+- Les sauvegardes sont des fichiers JSON que vous téléchargez vous-même.
+- Ce que les anciennes versions enregistraient (douleur, symptômes, questions, rendez-vous, mesures, autorisations, profil médical) n'est plus affiché, mais reste sur le téléphone et dans les sauvegardes.
 
 ## Pour les développeurs
 
@@ -41,7 +40,7 @@ npm install
 npm run dev        # serveur de développement sur http://localhost:3000
 npm run build      # export statique dans ./out + service worker (hors connexion)
 npm start          # sert ./out sur http://localhost:3000
-npm test           # tests unitaires (rythme, rappels, mesures, stockage, CSV)
+npm test           # tests unitaires (rythme, rappels, stockage, CSV)
 npm run typecheck
 ```
 
@@ -51,6 +50,5 @@ Chaque push sur `main` reconstruit et publie le site sur GitHub Pages (`.github/
 
 - **Rappels** : les notifications web ne fonctionnent que si l'application est ouverte ou installée et que le navigateur les autorise. Sur iPhone, il faut l'installer sur l'écran d'accueil (iOS 16.4+). Pour des rappels fiables, utilisez « Ajouter à mon agenda (.ics) » dans Réglages.
 - **Sons** : pendant une séance, un son marque chaque étape (les iPhone ne laissent pas les applications web vibrer). Cela met la musique en pause ; réglable au début de chaque exercice (`src/lib/cues.ts`).
-- **Mesures** : les mesures à partir de photos ou vidéos sont des estimations.
 - **Main en 3D** : elle montre le mouvement de façon simplifiée. Modèle de main : `@webxr-input-profiles/assets` (licence MIT, `public/models/hand-left.LICENSE.md`) ; `node scripts/build-hand.mjs` régénère `public/models/hand.bin`.
 - **Données sur un seul appareil** : effacer les données du navigateur ou désinstaller supprime tout. Faites des sauvegardes régulières.

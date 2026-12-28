@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { CalendarCheck, ListChecks, Dumbbell, Hand, LayoutDashboard, Menu, Ruler, Settings, WifiOff, X } from "lucide-react";
+import { CalendarCheck, ListChecks, Dumbbell, Hand, LayoutDashboard, Menu, Settings, WifiOff, X } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { ensureInitialised, getDB, getKV } from "@/lib/db";
 import { withBase } from "@/lib/basePath";
@@ -20,8 +20,7 @@ const NAV: NavItem[] = [
   { href: "/", icon: LayoutDashboard, label: "Accueil", tab: true },
   { href: "/exercises/", icon: Hand, label: "Exercices", tab: true },
   { href: "/routine/", icon: CalendarCheck, label: "Routine", tab: true },
-  { href: "/mobility/", icon: Ruler, label: "Progrès", tab: true },
-  { href: "/history/", icon: ListChecks, label: "Mes séances" },
+  { href: "/history/", icon: ListChecks, label: "Séances", tab: true },
   { href: "/strength/", icon: Dumbbell, label: "Force et équipement" },
   { href: "/settings/", icon: Settings, label: "Réglages" },
 ];
@@ -49,8 +48,8 @@ function ReminderEngine() {
       const [r, routine] = await Promise.all([getKV("reminders"), getKV("routine")]);
       if (!r.enabled) return;
       const today = todayISO();
-      const [sessionsToday, measurements] = await Promise.all([db.sessions.where("date").equals(today).toArray(), db.measurements.toArray()]);
-      const due = filterUnfired(computeDueReminders(new Date(), r, routine, sessionsToday, measurements));
+      const sessionsToday = await db.sessions.where("date").equals(today).toArray();
+      const due = filterUnfired(computeDueReminders(new Date(), r, routine, sessionsToday));
       if (!due.length) return;
       // Never more than one notification at a time: the others follow at the next checks.
       const first = due[0];

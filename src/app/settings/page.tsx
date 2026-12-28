@@ -6,12 +6,12 @@ import { Bell, CalendarPlus, Database, Download, Lock, Shield, SunMoon, Trash2, 
 import { usePrefs } from "@/lib/prefs";
 import { useKV } from "@/lib/hooks";
 import { deleteAllData, getDB } from "@/lib/db";
-import { downloadBackup, downloadBlob, downloadText, importBackup, measurementsCSV, sessionsCSV, strengthCSV, validateBackup } from "@/lib/backup";
+import { downloadBackup, downloadBlob, downloadText, importBackup, sessionsCSV, strengthCSV, validateBackup } from "@/lib/backup";
 import { buildICS, sessionReminders, showNotification } from "@/lib/reminders";
 import Link from "next/link";
 import { formatDate, toISODate } from "@/lib/dates";
 import type { Reminders } from "@/lib/types";
-import { Button, Card, CardTitle, Field, Input, Modal, Notice, PageHeader, Segmented, Select, Switch, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, Field, Input, Modal, Notice, PageHeader, Segmented, Switch, useToast } from "@/components/ui";
 
 /** Version and screen facts, shown only here: enough to tell from one screenshot why the top or bottom looks wrong. */
 function ScreenInfo() {
@@ -36,7 +36,7 @@ function ScreenInfo() {
     <>
     {oldTop && (
       <Notice>
-        Si l'heure est difficile à lire en haut de l'écran en mode clair, l'application doit être ajoutée de nouveau à l'écran d'accueil. Téléchargez d'abord une sauvegarde ci-dessus (cochez les photos si vous voulez les garder) et vérifiez qu'elle est dans Fichiers : supprimer l'application efface ses données. Ensuite, supprimez l'application, ouvrez le lien dans Safari, Partager → Sur l'écran d'accueil, puis restaurez la sauvegarde ici.
+        Si l'heure est difficile à lire en haut de l'écran en mode clair, l'application doit être ajoutée de nouveau à l'écran d'accueil. Téléchargez d'abord une sauvegarde ci-dessus et vérifiez qu'elle est dans Fichiers : supprimer l'application efface ses données. Ensuite, supprimez l'application, ouvrez le lien dans Safari, Partager → Sur l'écran d'accueil, puis restaurez la sauvegarde ici.
       </Notice>
     )}
     <p className="tabular mt-4 text-center text-xs text-muted">
@@ -72,7 +72,6 @@ export default function SettingsPage() {
             <ul className="list-disc space-y-1.5 pl-5 text-sm">
               <li>Toutes les données sont stockées uniquement dans ce navigateur, sur cet appareil (IndexedDB). Pas de compte, pas de serveur.</li>
               <li>Rien n'est envoyé à des tiers. Les exports (tableaux, sauvegarde, calendrier) sont des fichiers que vous téléchargez et choisissez de partager.</li>
-              <li>Les photos et vidéos sont exclues des sauvegardes sauf si vous les incluez.</li>
               <li>Effacer les données du navigateur ou désinstaller l'application supprime vos données — faites des sauvegardes régulières.</li>
             </ul>
           </Card>
@@ -119,7 +118,6 @@ function RemindersCard() {
     }
     save({ enabled: v });
   };
-  const days = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
   return (
     <Card>
       <CardTitle icon={<Bell size={18} />}>Rappels</CardTitle>
@@ -134,19 +132,6 @@ function RemindersCard() {
             Ces rappels suivent les horaires de votre routine.{" "}
             <Link href="/routine/" className="font-semibold text-accent">Changer les horaires</Link>
           </p>
-          <div className="pb-2">
-              <Switch checked={r.weeklyMeasurement.enabled} onChange={(v) => save({ weeklyMeasurement: { ...r.weeklyMeasurement, enabled: v } })} label="Mesures hebdomadaires" />
-            <div className="mt-1 grid grid-cols-2 gap-2">
-            <Select value={r.weeklyMeasurement.weekday} onChange={(e) => save({ weeklyMeasurement: { ...r.weeklyMeasurement, weekday: Number(e.target.value) } })} aria-label="Jour">
-              {days.map((d, i) => (
-                <option key={i} value={i}>
-                  {d}
-                </option>
-              ))}
-            </Select>
-            <Input type="time" value={r.weeklyMeasurement.time} onChange={(e) => save({ weeklyMeasurement: { ...r.weeklyMeasurement, time: e.target.value } })} aria-label="Heure" />
-            </div>
-          </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => showNotification("HandRecovery", "Rappel test — les notifications fonctionnent.")}>
@@ -164,22 +149,30 @@ function RemindersCard() {
   );
 }
 
-/** Files added before the documents screen was removed. Shown only while some are left, so none is lost. */
+/** Files and photos added before their screens were removed. Shown only while some are left, so none is lost. */
 function OldFiles() {
-  const docs = useLiveQuery(() => getDB().documents.filter((d) => !!d.blob).toArray(), []);
-  if (!docs?.length) return null;
+  const items = useLiveQuery(async () => {
+    const db = getDB();
+    const docs = (await db.documents.filter((d) => !!d.blob).toArray()).map((d) => ({ key: `d${d.id}`, name: d.title || d.fileName || "Fichier", file: d.fileName || "fichier", blob: d.blob!, remove: () => db.documents.delete(d.id!) }));
+    const media = (await db.media.toArray()).map((m) => {
+      const kind = m.kind === "video" ? "Vidéo" : "Photo";
+      return { key: `m${m.id}`, name: `${m.view || kind} · ${formatDate(m.date)}`, file: `${kind.toLowerCase().replace("é", "e")}-${m.date}-${m.id}.${(m.mime.split("/")[1] || "jpeg").replace("quicktime", "mov")}`, blob: m.blob, remove: () => db.media.delete(m.id!) };
+    });
+    return [...docs, ...media];
+  }, []);
+  if (!items?.length) return null;
   return (
     <section className="border-t border-border pt-4">
       <div className="mb-1 text-sm font-semibold">Vos anciens fichiers</div>
       <p className="mb-2 text-sm text-muted">Téléchargez ceux que vous voulez garder, puis supprimez-les ici.</p>
       <ul className="divide-y divide-border">
-        {docs.map((d) => (
-          <li key={d.id} className="flex items-center gap-1 py-1 text-sm">
-            <span className="min-w-0 flex-1 truncate">{d.title || d.fileName || "Fichier"}</span>
-            <Button size="icon" variant="ghost" aria-label={`Télécharger ${d.title || d.fileName}`} onClick={() => downloadBlob(d.fileName || "fichier", d.blob!)}>
+        {items.map((x) => (
+          <li key={x.key} className="flex items-center gap-1 py-1 text-sm">
+            <span className="min-w-0 flex-1 truncate">{x.name}</span>
+            <Button size="icon" variant="ghost" aria-label={`Télécharger ${x.name}`} onClick={() => downloadBlob(x.file, x.blob)}>
               <Download size={16} />
             </Button>
-            <Button size="icon" variant="ghost" aria-label={`Supprimer ${d.title || d.fileName}`} onClick={async () => { if (confirm("Supprimer définitivement ce fichier ?")) await getDB().documents.delete(d.id!); }}>
+            <Button size="icon" variant="ghost" aria-label={`Supprimer ${x.name}`} onClick={async () => { if (confirm("Supprimer définitivement ce fichier ?")) await x.remove(); }}>
               <Trash2 size={16} />
             </Button>
           </li>
@@ -196,6 +189,7 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
     navigator.storage?.persisted?.().then(setKept, () => {});
   }, []);
   const [includeFiles, setIncludeFiles] = useState(false);
+  const files = useLiveQuery(async () => (await getDB().documents.filter((d) => !!d.blob).count()) + (await getDB().media.count()), []) ?? 0;
   const [importFile, setImportFile] = useState<unknown>(null);
   const [importErr, setImportErr] = useState("");
   const [delOpen, setDelOpen] = useState(false);
@@ -209,7 +203,7 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
       <div className="space-y-4">
         <section>
           <div className="mb-1 text-sm font-semibold">Sauvegarde (JSON)</div>
-          <Switch checked={includeFiles} onChange={setIncludeFiles} label="Inclure photos, vidéos et fichiers" description="Fichier plus lourd ; contient des images sensibles." />
+          {files > 0 && <Switch checked={includeFiles} onChange={setIncludeFiles} label="Inclure vos anciens fichiers et photos" description="Sauvegarde plus lourde." />}
           <div className="mt-2 flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -245,7 +239,7 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
           </div>
           <p className="mt-2 text-sm">
             {meta.lastBackupAt
-              ? `Dernière sauvegarde : ${formatDate(toISODate(new Date(meta.lastBackupAt)))} (${meta.lastBackupHadFiles ? "avec photos et fichiers" : "sans photos ni fichiers"})`
+              ? `Dernière sauvegarde : ${formatDate(toISODate(new Date(meta.lastBackupAt)))}${files > 0 ? (meta.lastBackupHadFiles ? " (avec vos anciens fichiers)" : " (sans vos anciens fichiers)") : ""}`
               : "Aucune sauvegarde enregistrée pour l'instant."}
           </p>
           {kept != null && (
@@ -262,7 +256,6 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
           <p className="mb-2 text-sm text-muted">S&apos;ouvre dans Numbers ou Excel.</p>
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="outline" onClick={async () => downloadText("seances.csv", sessionsCSV(await getDB().sessions.toArray()), "text/csv")}>Séances</Button>
-            <Button size="sm" variant="outline" onClick={async () => downloadText("mesures.csv", measurementsCSV(await getDB().measurements.toArray()), "text/csv")}>Mesures</Button>
             <Button size="sm" variant="outline" onClick={async () => downloadText("force.csv", strengthCSV(await getDB().strength.toArray()), "text/csv")}>Force</Button>
           </div>
         </section>
@@ -271,7 +264,7 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
           <div className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-danger">
             <Lock size={14} /> Supprimer toutes les données personnelles
           </div>
-          <p className="mb-2 text-sm text-muted">Efface définitivement séances, mesures, photos et réglages de cet appareil.</p>
+          <p className="mb-2 text-sm text-muted">Efface définitivement vos séances, votre routine et vos réglages de cet appareil.</p>
           <Button variant="danger" onClick={() => setDelOpen(true)}>
             <Trash2 size={16} /> Tout supprimer
           </Button>
@@ -308,8 +301,8 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
         <p className="text-sm">La restauration remplace tout ce qui est stocké sur cet appareil par le contenu de la sauvegarde. Pensez à sauvegarder d'abord les données actuelles.</p>
         <p className="mt-3 text-sm font-semibold">
           {(importFile as { includesFiles?: boolean } | null)?.includesFiles
-            ? "Cette sauvegarde contient des photos et fichiers : ils remplaceront ceux de ce téléphone."
-            : "Cette sauvegarde ne contient ni photos ni fichiers : ceux de ce téléphone seront conservés."}
+            ? "Cette sauvegarde contient d'anciens fichiers : ils remplaceront ceux de ce téléphone."
+            : files > 0 && "Cette sauvegarde ne contient pas vos anciens fichiers : ceux de ce téléphone seront conservés."}
         </p>
       </Modal>
 
@@ -335,7 +328,7 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
           </>
         }
       >
-        <p className="text-sm">Action irréversible. Séances, mesures, photos et réglages seront effacés de cet appareil.</p>
+        <p className="text-sm">Action irréversible. Vos séances, votre routine et vos réglages seront effacés de cet appareil.</p>
         <Field label={`Tapez ${word} pour confirmer`} className="mt-3">
           <Input value={delText} onChange={(e) => setDelText(e.target.value)} autoComplete="off" />
         </Field>
