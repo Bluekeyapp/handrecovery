@@ -5,7 +5,7 @@ import { Dumbbell, Plus, Trash2, TrendingUp } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { getDB } from "@/lib/db";
 import { EXERCISES, getExercise } from "@/lib/exercises";
-import { formatDate, todayISO } from "@/lib/dates";
+import { formatDate, num, todayISO } from "@/lib/dates";
 import type { Equipment, StrengthLog } from "@/lib/types";
 import { TrendChart } from "@/components/charts";
 import { Button, Card, CardTitle, Empty, Field, Input, Modal, NumberInput, PageHeader, Select, useToast } from "@/components/ui";
@@ -47,7 +47,7 @@ export default function StrengthPage() {
               {equipment.map((e) => (
                 <li key={e.id} className="flex items-center gap-3 py-2 text-sm">
                   <span className="flex-1 font-medium">{itemName(e)}</span>
-                  <span className="tabular text-muted">{e.weightKg != null ? `${e.weightKg} kg` : ""}</span>
+                  <span className="tabular text-muted">{e.weightKg != null ? `${num(e.weightKg)} kg` : ""}</span>
                   <Button size="sm" variant="ghost" onClick={() => setEqEdit({ ...e })}>
                     Modifier
                   </Button>
@@ -78,7 +78,7 @@ export default function StrengthPage() {
                     <div className="min-w-0 flex-1">
                       <div className="font-medium">{tl(getExercise(l.exerciseId)?.name)}</div>
                       <div className="tabular text-xs text-muted">
-                        {formatDate(l.date)} · {l.loadKg} kg · {l.sets}×{l.reps}
+                        {formatDate(l.date)} · {num(l.loadKg)} kg · {l.sets}×{l.reps}
                       </div>
                     </div>
                     <Button size="icon" variant="ghost" aria-label="Supprimer" onClick={async () => { if (confirm("Supprimer définitivement ?")) await getDB().strength.delete(l.id!); }}>
@@ -182,7 +182,7 @@ function StrengthLogModal({ onClose, equipment }: { onClose: () => void; equipme
             <option value="">Aucun</option>
             {equipment.map((q) => (
               <option key={q.id} value={q.id}>
-                {itemName(q)} {q.weightKg != null ? `(${q.weightKg} kg)` : ""}
+                {itemName(q)} {q.weightKg != null ? `(${num(q.weightKg)} kg)` : ""}
               </option>
             ))}
           </Select>

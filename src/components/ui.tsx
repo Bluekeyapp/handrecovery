@@ -141,7 +141,7 @@ export function Field({ label, hint, children, className }: { label: ReactNode; 
   );
 }
 
-const inputCls = "w-full rounded-[var(--radius-sm)] border border-border bg-surface px-3.5 font-medium text-text placeholder:font-normal placeholder:text-muted/80 focus:border-accent focus:outline-none";
+const inputCls = "w-full rounded-[var(--radius-sm)] border border-border bg-surface px-3.5 font-medium text-text placeholder:font-normal placeholder:text-muted/80 focus:border-accent focus:ring-1 focus:ring-accent focus:outline-none";
 export function Input({ className, ...p }: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...p} className={cn(inputCls, "h-12", className)} />;
 }
@@ -150,13 +150,15 @@ export function Textarea({ className, ...p }: TextareaHTMLAttributes<HTMLTextAre
 }
 export function Select({ className, children, ...p }: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <select {...p} className={cn(inputCls, "h-12", className)}>
+    <select {...p} className={cn(inputCls, "h-12 pr-10", className)}>
       {children}
     </select>
   );
 }
 
 export function NumberInput({ value, onChange, min, max, step, placeholder, className, ...rest }: { value: number | null; onChange: (v: number | null) => void; min?: number; max?: number; step?: number; placeholder?: string; className?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  // While typing, the field shows exactly what was typed: it can be emptied without a number jumping back in.
+  const [draft, setDraft] = useState<string | null>(null);
   return (
     <Input
       {...rest}
@@ -167,13 +169,18 @@ export function NumberInput({ value, onChange, min, max, step, placeholder, clas
       step={step}
       placeholder={placeholder}
       className={cn("tabular", className)}
-      value={value ?? ""}
+      value={draft ?? value ?? ""}
+      onBlur={() => setDraft(null)}
       onChange={(e) => {
         const v = e.target.value;
-        if (v === "") return onChange(null);
+        if (v === "") {
+          setDraft("");
+          return onChange(null);
+        }
         const n = Number(v);
         // Ignore impossible values (e.g. 900° or a negative weight) instead of storing them.
         if (Number.isNaN(n) || (max != null && n > max) || (min != null && min >= 0 && n < 0)) return;
+        setDraft(v);
         onChange(n);
       }}
     />
@@ -250,18 +257,22 @@ export function LevelPicker({ value, onChange, ariaLabel }: { value: Level | nul
 export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode; wide?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   
+  // The parent passes a new onClose at every keystroke. It must not restart the effect below, which takes the
+  // focus: that closed the keyboard after each letter.
+  const close = useRef(onClose);
+  close.current = onClose;
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    setTimeout(() => ref.current?.focus(), 10);
+    if (!ref.current?.contains(document.activeElement)) ref.current?.focus({ preventScroll: true });
     return () => {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = prev;
     };
-  }, [open, onClose]);
+  }, [open]);
   if (!open) return null;
   // Portal to <body> so an animated/transformed ancestor never becomes the containing block.
   return createPortal(

@@ -59,3 +59,6 @@ export function listDays(from: string, to: string): string[] {
   for (let d = from; d <= to; d = addDays(d, 1)) out.push(d);
   return out;
 }
+
+/** 2.5 → "2,5" */
+export const num = (v: number): string => String(v).replace(".", ",");

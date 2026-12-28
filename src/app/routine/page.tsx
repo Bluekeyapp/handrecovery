@@ -96,17 +96,12 @@ export default function RoutinePage() {
         <Card>
           <CardTitle
             action={
-              <div className="flex gap-1">
-                <Button size="sm" variant="ghost" onClick={() => { save({ items: routine.items.map((i) => ({ ...defaultRoutineItem(i.exerciseId, i.enabled) })) }); toast("Dosages de départ restaurés"); }}>
-                  <RotateCcw size={15} /> Réinit. dosages
-                </Button>
                 <Button size="sm" variant="secondary" onClick={() => setPicker(true)}>
                   <Plus size={15} /> Ajouter
                 </Button>
-              </div>
             }
           >
-            Exercices et ordre
+            Exercices
           </CardTitle>
           <ol className="space-y-2">
             {routine.items.map((item, idx) => {
@@ -127,7 +122,7 @@ export default function RoutinePage() {
                     <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setEditing(isEditing ? null : item.exerciseId)}>
                       <div className="font-medium">{tl(ex.name)}</div>
                       <div className="tabular text-xs text-muted">
-                        {ex.mode === "timed" ? `${item.minutes ?? 2} min` : `${item.sets} × ${item.reps} ${ex.repUnit ? tl(ex.repUnit) : "rép."} · tenir ${item.holdSec}s · repos ${item.restSec}s`}
+                        {ex.mode === "timed" ? `${item.minutes ?? 2} min` : `${item.sets} × ${item.reps} ${ex.repUnit ? `${ex.repUnit}${item.reps > 1 ? "s" : ""}` : "rép."} · tenir ${item.holdSec} s · repos ${item.restSec} s`}
                       </div>
                     </button>
                     <Switch checked={item.enabled} onChange={(v) => updateItem(item.exerciseId, { enabled: v })} label={<span className="sr-only">Activé</span>} />
@@ -164,6 +159,9 @@ export default function RoutinePage() {
             })}
           </ol>
           <p className="mt-3 text-xs text-muted">Touchez un exercice pour modifier son dosage. Utilisez les flèches pour changer l'ordre.</p>
+          <Button size="sm" variant="outline" className="mt-3" onClick={() => { save({ items: routine.items.map((i) => ({ ...defaultRoutineItem(i.exerciseId, i.enabled) })) }); toast("Dosages de départ restaurés"); }}>
+            <RotateCcw size={15} /> Remettre les dosages de départ
+          </Button>
         </Card>
       </div>
 

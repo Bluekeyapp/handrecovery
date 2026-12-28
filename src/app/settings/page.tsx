@@ -134,18 +134,18 @@ function RemindersCard() {
             Ces rappels suivent les horaires de votre routine.{" "}
             <Link href="/routine/" className="font-semibold text-accent">Changer les horaires</Link>
           </p>
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex-1">
+          <div className="pb-2">
               <Switch checked={r.weeklyMeasurement.enabled} onChange={(v) => save({ weeklyMeasurement: { ...r.weeklyMeasurement, enabled: v } })} label="Mesures hebdomadaires" />
-            </div>
-            <Select className="w-36" value={r.weeklyMeasurement.weekday} onChange={(e) => save({ weeklyMeasurement: { ...r.weeklyMeasurement, weekday: Number(e.target.value) } })} aria-label="Jour">
+            <div className="mt-1 grid grid-cols-2 gap-2">
+            <Select value={r.weeklyMeasurement.weekday} onChange={(e) => save({ weeklyMeasurement: { ...r.weeklyMeasurement, weekday: Number(e.target.value) } })} aria-label="Jour">
               {days.map((d, i) => (
                 <option key={i} value={i}>
                   {d}
                 </option>
               ))}
             </Select>
-            <Input type="time" className="w-32" value={r.weeklyMeasurement.time} onChange={(e) => save({ weeklyMeasurement: { ...r.weeklyMeasurement, time: e.target.value } })} aria-label="Heure" />
+            <Input type="time" value={r.weeklyMeasurement.time} onChange={(e) => save({ weeklyMeasurement: { ...r.weeklyMeasurement, time: e.target.value } })} aria-label="Heure" />
+            </div>
           </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">

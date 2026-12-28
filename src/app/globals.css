@@ -30,7 +30,7 @@
   --chart-2: #3a6ea5;
   --chart-3: #b57a12;
   --chart-grid: #e4ece7;
-  --bar-bg: rgb(255 255 255 / 0.9);
+  --bar-bg: #ffffff;
   --hero-edge: transparent;
   --radius: 22px;
   --radius-sm: 14px;
@@ -95,7 +95,7 @@
   --chart-2: #6f98e0;
   --chart-3: #cc8833;
   --chart-grid: #26302b;
-  --bar-bg: rgb(22 29 25 / 0.88);
+  --bar-bg: #161d19;
   --hero-edge: rgb(255 255 255 / 0.08);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px -14px rgb(0 0 0 / 0.6);
   --shadow-lg: 0 2px 6px rgb(0 0 0 / 0.35), 0 24px 48px -20px rgb(0 0 0 / 0.7);
@@ -166,10 +166,35 @@ h3 {
   color: var(--accent);
 }
 
-*:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 6px;
+/* In the base layer, so a component's own style wins. Never set a border-radius here: it squares off every
+   round button and field that has the focus. */
+@layer base {
+  :focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+  }
+  /* Pop-ups receive the focus from the app, not from the person: no frame around them. */
+  [tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+  /* iPhones draw their own date, time and menu fields, with another shape and size, unless told not to. */
+  input:not([type="file"]),
+  select,
+  textarea {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+  }
+  input::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.45em;
+  }
+  select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237d8a82' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    text-overflow: ellipsis;
+  }
 }
 
 .card {
@@ -283,11 +308,6 @@ h3 {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
-}
-
-/* range input */
-input[type="range"] {
-  accent-color: var(--accent);
 }
 
 @media print {

@@ -1,17 +1,19 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowDownRight, ArrowUpRight, Camera, Eye, EyeOff, Lock, Minus, Plus, Ruler, Trash2 } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Camera, Eye, EyeOff, Lock, Minus, Pencil, Plus, Ruler, Trash2 } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { useMeasurements } from "@/lib/hooks";
 import { getDB } from "@/lib/db";
-import { formatDate, todayISO } from "@/lib/dates";
+import { formatDate, num, todayISO } from "@/lib/dates";
 import { avgTipToPalm, compareMeasurements, fingersMeasured, thumbReachCount } from "@/lib/stats";
 import type { Level, MediaItem, Measurement, Side } from "@/lib/types";
 import { TrendChart } from "@/components/charts";
 import { Badge, Button, Card, CardTitle, cn, Empty, Field, Input, LevelPicker, Modal, NumberInput, PageHeader, Segmented, Tabs, Textarea, useToast } from "@/components/ui";
 
 const FINGERS = ["index", "middle", "ring", "little"] as const;
+
+const deg = (v: number | null, unit = "°") => (v == null ? null : `${num(v)}${unit}`);
 
 const blankFor = (hand: Side): Measurement => ({
   date: todayISO(),
@@ -35,7 +37,7 @@ const blankFor = (hand: Side): Measurement => ({
 const hasValues = (m: Measurement) => fingersMeasured(m) || [m.individualFingerMovement, m.fingerStiffness, m.wristFlexion, m.wristExtension, m.radialDeviation, m.ulnarDeviation, m.pronation, m.supination].some((v) => v != null) || !!m.notes.trim();
 
 export default function MobilityPage() {
-  const { tl, hand } = usePrefs();
+  const { hand } = usePrefs();
   const blank = () => blankFor(hand);
   const measurements = useMeasurements();
   const [tab, setTab] = useState<"progress" | "history" | "photos">("progress");
@@ -64,7 +66,7 @@ export default function MobilityPage() {
           </Button>
         }
       />
-      <Tabs value={tab} onChange={setTab} tabs={[{ value: "progress", label: "Progression" }, { value: "history", label: "Toutes les mesures" }, { value: "photos", label: "Photos et vidéos" }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ value: "progress", label: "Progression" }, { value: "history", label: "Mesures" }, { value: "photos", label: "Photos" }]} />
 
       {tab === "progress" &&
         (sorted.length === 0 ? (
@@ -74,55 +76,41 @@ export default function MobilityPage() {
         ) : (
           <div className="space-y-5">
             <Card>
-              <CardTitle>Initial vs actuel</CardTitle>
-              <div className="overflow-x-auto">
-                <table className="tabular w-full min-w-[520px] text-left text-sm">
-                  <thead className="text-xs text-muted">
-                    <tr className="border-b border-border">
-                      <th className="py-2 font-medium">Mesure</th>
-                      <th className="font-medium">Initial</th>
-                      <th className="font-medium">Actuel</th>
-                      <th className="font-medium">Évolution</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {changes.map((c) => (
-                      <tr key={c.metric.key} className="border-b border-border/60">
-                        <td className="py-2.5">{tl(c.metric.label)}</td>
-                        <td>
-                          {c.first ?? "—"}
-                          {c.first != null && c.metric.unit !== "/4" ? c.metric.unit : c.first != null ? "/4" : ""}
-                          {c.firstDate && <div className="text-[11px] text-muted">{formatDate(c.firstDate, { day: "numeric", month: "short" })}</div>}
-                        </td>
-                        <td>
-                          {c.latest ?? "—"}
-                          {c.latest != null && c.metric.unit !== "/4" ? c.metric.unit : c.latest != null ? "/4" : ""}
-                          {c.latestDate && <div className="text-[11px] text-muted">{formatDate(c.latestDate, { day: "numeric", month: "short" })}</div>}
-                        </td>
-                        <td>
+              <CardTitle>Au début et maintenant</CardTitle>
+              <ul className="divide-y divide-border">
+                {changes.map((c) => {
+                  const unit = c.metric.unit === "cm" ? " cm" : c.metric.unit;
+                  const day = (d: string) => formatDate(d, { day: "numeric", month: "short" });
+                  return (
+                    <li key={c.metric.key} className="py-2.5">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="text-sm">{c.metric.label}</span>
+                        <span className="tabular shrink-0 font-semibold">
+                          {c.latest == null ? <span className="font-normal text-muted">—</span> : c.first != null && c.direction != null ? `${num(c.first)} → ${num(c.latest)}${unit}` : `${num(c.latest)}${unit}`}
+                        </span>
+                      </div>
+                      {c.latest != null && (
+                        <div className="mt-1 flex items-center justify-between gap-3">
+                          <span className="text-xs text-muted">{c.direction != null ? `${day(c.firstDate)} → ${day(c.latestDate)}` : day(c.latestDate)}</span>
                           {c.notComparable ? (
                             <Badge>Non comparable</Badge>
-                          ) : c.direction == null ? (
-                            <span className="text-muted">—</span>
                           ) : c.direction === "same" ? (
                             <Badge>
                               <Minus size={12} /> Stable
                             </Badge>
-                          ) : (
+                          ) : c.direction ? (
                             <Badge tone={c.direction === "better" ? "ok" : "warn"}>
                               {c.delta! > 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}
-                              {c.delta! > 0 ? "+" : ""}
-                              {c.delta}
-                              {c.metric.unit === "/4" ? "" : ` ${c.metric.unit}`} · {c.direction === "better" ? "plus de mouvement" : "moins de mouvement"}
+                              {c.direction === "better" ? "Plus de mouvement" : "Moins de mouvement"}
                             </Badge>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-              <p className="mt-2 text-xs text-muted">« Initial » est la première mesure prise de la même façon que la dernière : une estimation n'est jamais comparée à un goniomètre. Les petites variations comptent comme stables : jusqu'à 5° ou 0,5 cm au goniomètre, 10° ou 1 cm pour une estimation ou une photo. Pour la distance pulpe-paume, une distance plus petite signifie que les doigts se ferment davantage.</p>
+                          ) : null}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mt-2 text-xs text-muted">Le début est la première mesure prise de la même façon que la dernière : une estimation n'est jamais comparée à un goniomètre. Les petites variations comptent comme stables : jusqu'à 5° ou 0,5 cm au goniomètre, 10° ou 1 cm pour une estimation ou une photo. Pour la distance pulpe-paume, une distance plus petite signifie que les doigts se ferment davantage.</p>
             </Card>
             {new Set(sorted.map((m) => m.method)).size > 1 && (
               <p className="px-1 text-sm text-muted">Ces courbes mélangent plusieurs méthodes de mesure : une partie des variations peut venir de la méthode.</p>
@@ -157,34 +145,36 @@ export default function MobilityPage() {
                 <span className="font-semibold">{formatDate(m.date)}</span>
                 <Badge>{m.method === "goniometer" ? "goniomètre" : m.method === "photo" ? "sur photo" : "estimation"}</Badge>
                 <div className="ml-auto flex gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => setEditing({ ...m })}>
-                    Modifier
+                  <Button size="icon" variant="ghost" aria-label="Modifier" onClick={() => setEditing({ ...m })}>
+                    <Pencil size={17} />
                   </Button>
-                  <Button size="sm" variant="ghost" aria-label="Supprimer" onClick={async () => { if (confirm("Supprimer définitivement cette mesure ?")) await getDB().measurements.delete(m.id!); }}>
-                    <Trash2 size={15} />
+                  <Button size="icon" variant="ghost" aria-label="Supprimer" onClick={async () => { if (confirm("Supprimer définitivement cette mesure ?")) await getDB().measurements.delete(m.id!); }}>
+                    <Trash2 size={17} />
                   </Button>
                 </div>
               </div>
-              <div className="tabular mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-sm sm:grid-cols-4">
-                <div>
-                  <span className="text-muted">Poing:</span> {m.fist === "full" ? "complet" : m.fist === "partial" ? "partiel" : m.fist === "unable" ? "impossible" : "—"}
-                </div>
-                <div>
-                  <span className="text-muted">Pulpe–paume:</span> {FINGERS.map((f) => m.tipToPalm[f] ?? "–").join(" / ")} cm
-                </div>
-                <div>
-                  <span className="text-muted">Opposition:</span> {thumbReachCount(m) != null ? `${thumbReachCount(m)}/4` : "—"}
-                </div>
-                <div>
-                  <span className="text-muted">Flex/Ext:</span> {m.wristFlexion ?? "–"}° / {m.wristExtension ?? "–"}°
-                </div>
-                <div>
-                  <span className="text-muted">Rad/Uln:</span> {m.radialDeviation ?? "–"}° / {m.ulnarDeviation ?? "–"}°
-                </div>
-                <div>
-                  <span className="text-muted">Pro/Sup:</span> {m.pronation ?? "–"}° / {m.supination ?? "–"}°
-                </div>
-              </div>
+              <dl className="tabular mt-2 space-y-1 text-sm">
+                {(
+                  [
+                    ["Poing", m.fist && { full: "complet", partial: "partiel", unable: "impossible" }[m.fist]],
+                    ...FINGERS.map((f) => [`Pulpe-paume, ${fingerName(f).toLowerCase()}`, deg(m.tipToPalm[f], " cm")] as const),
+                    ["Doigts atteints par le pouce", deg(thumbReachCount(m), "/4")],
+                    ["Flexion du poignet", deg(m.wristFlexion)],
+                    ["Extension du poignet", deg(m.wristExtension)],
+                    ["Inclinaison radiale", deg(m.radialDeviation)],
+                    ["Inclinaison ulnaire", deg(m.ulnarDeviation)],
+                    ["Pronation", deg(m.pronation)],
+                    ["Supination", deg(m.supination)],
+                  ] as const
+                )
+                  .filter(([, v]) => v)
+                  .map(([k, v]) => (
+                    <div key={k} className="flex justify-between gap-3">
+                      <dt className="text-muted">{k}</dt>
+                      <dd className="font-medium">{v}</dd>
+                    </div>
+                  ))}
+              </dl>
               {m.notes && <p className="mt-2 text-sm text-muted">{m.notes}</p>}
             </Card>
           ))}

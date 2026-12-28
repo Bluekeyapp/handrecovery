@@ -106,7 +106,7 @@ export const FRAMES: Record<IllustrationKind, HandFrame[]> = {
   laterality: [{ pose: EASY }, { pose: EASY }],
 };
 
-const UPRIGHT: View = { az: 118, el: 8, zoom: 1.1, at: [0, 0.8, -0.12] };
+const UPRIGHT: View = { az: 118, el: 8, zoom: 1.1, at: [0, 0.8, -0.12], fade: [0.02, -0.3] };
 const ON_TABLE: View = { az: 68, el: 0, tilt: 90, zoom: 0.8, at: [0, 0.3, 0], fade: [-0.7, -1.25] };
 const UPRIGHT_GLASS: View = { az: 205, el: 0, tilt: 90, zoom: 0.88, at: [0, 0.5, -0.1], fade: [-0.5, -1.05] };
 const FROM_ABOVE: View = { az: 0, el: -8, zoom: 0.92, at: [0.05, 0.68, 0] };

@@ -193,7 +193,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           {/* Floating pill tab bar, as in Elo Fitness */}
           <nav
             aria-label="Navigation principale"
-            className="no-print fixed bottom-[var(--tabbar-bottom)] left-1/2 z-40 grid h-[var(--tabbar-h)] w-[min(524px,calc(100%-36px))] -translate-x-1/2 grid-cols-5 gap-1 rounded-full border border-border bg-[var(--bar-bg)] p-1.5 shadow-[var(--bar-shadow)] backdrop-blur-[16px]"
+            className="no-print fixed bottom-[var(--tabbar-bottom)] left-1/2 z-40 grid h-[var(--tabbar-h)] w-[min(524px,calc(100%-36px))] -translate-x-1/2 grid-cols-5 gap-1 rounded-full border border-border bg-[var(--bar-bg)] p-1.5 shadow-[var(--bar-shadow)]"
           >
             {tabs.map((n) => {
               const active = isActive(path, n.href);
