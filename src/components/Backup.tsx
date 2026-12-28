@@ -28,7 +28,7 @@ export function BackupReminder() {
       <p className="text-sm">
         {since == null ? "Vous n'avez jamais fait de sauvegarde." : `Votre dernière sauvegarde date de ${since} jours.`}{" "}
         Vos saisies n'existent que sur ce téléphone : le perdre, ou supprimer l'application, les efface.
-        {own.files > 0 && ` Le fichier contiendra vos photos et documents.`}
+        {own.files > 0 && ` Le fichier contiendra vos photos et fichiers.`}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button

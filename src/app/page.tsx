@@ -1,26 +1,23 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
-import { CalendarClock, CheckCircle2, ChevronRight, Circle, ListChecks, Play, Stethoscope } from "lucide-react";
+import { CalendarClock, CheckCircle2, Circle, ListChecks, Play } from "lucide-react";
 import { BackupReminder } from "@/components/Backup";
 import { btnClass, Card, CardTitle, cn } from "@/components/ui";
 import { formatDate, todayISO } from "@/lib/dates";
-import { getDB } from "@/lib/db";
 import { getExercise } from "@/lib/exercises";
 import { useKV, useSessions } from "@/lib/hooks";
 import { usePrefs } from "@/lib/prefs";
 import { readActive } from "@/lib/sessions";
 import { nextSession } from "@/lib/stats";
 
-/** Only what matters today: the session, its exercises, the next appointment. */
+/** Only what matters today: the session and its exercises. */
 export default function Home() {
   const { tl } = usePrefs();
   const [profile] = useKV("profile");
   const [routine] = useKV("routine");
   const sessions = useSessions() ?? [];
   const today = todayISO();
-  const appointment = useLiveQuery(async () => (await getDB().appointments.where("date").aboveOrEqual(today).toArray()).sort((a, b) => `${a.date} ${a.time}`.localeCompare(`${b.date} ${b.time}`))[0], [today]);
   const [unfinished, setUnfinished] = useState(false);
   useEffect(() => setUnfinished(!!readActive()), []);
 
@@ -76,16 +73,6 @@ export default function Home() {
           })}
         </ul>
       </Card>
-
-      <Link href="/records/" className="card press flex items-center gap-3.5 p-4">
-        <Stethoscope size={20} className="shrink-0 text-accent" />
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs text-muted">Prochain rendez-vous</span>
-          <span className="block font-semibold">{appointment ? `${formatDate(appointment.date, { weekday: "short", day: "numeric", month: "long" })}${appointment.time ? ` à ${appointment.time}` : ""}` : "Aucun"}</span>
-          {appointment && (appointment.kind || appointment.clinician) && <span className="block text-sm text-muted">{[appointment.kind, appointment.clinician].filter(Boolean).join(" — ")}</span>}
-        </span>
-        <ChevronRight size={18} className="shrink-0 text-muted" />
-      </Link>
     </div>
   );
 }

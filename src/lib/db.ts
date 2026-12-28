@@ -3,7 +3,6 @@
 
 import Dexie, { type Table } from "dexie";
 import type {
-  Appointment,
   Equipment,
   LateralityResult,
   MediaItem,
@@ -51,7 +50,7 @@ export const KV_DEFAULTS: KVTypes = {
 
 export class HandRecoveryDB extends Dexie {
   kv!: Table<KVRow, string>;
-  /** No longer used: kept, like the questions, so that what was entered before is still in the backups. */
+  /** No longer used: kept, like the questions and appointments, so that what was entered before is still in the backups. */
   symptoms!: Table<Record<string, unknown>, number>;
   measurements!: Table<Measurement, number>;
   sessions!: Table<SessionLog, number>;
@@ -59,7 +58,7 @@ export class HandRecoveryDB extends Dexie {
   equipment!: Table<Equipment, number>;
   documents!: Table<MedicalDocument, number>;
   questions!: Table<Record<string, unknown>, number>;
-  appointments!: Table<Appointment, number>;
+  appointments!: Table<Record<string, unknown>, number>;
   media!: Table<MediaItem, number>;
   laterality!: Table<LateralityResult, number>;
 

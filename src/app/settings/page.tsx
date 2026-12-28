@@ -6,12 +6,12 @@ import { Bell, CalendarPlus, Database, Download, Lock, Shield, SunMoon, Trash2, 
 import { usePrefs } from "@/lib/prefs";
 import { useKV } from "@/lib/hooks";
 import { deleteAllData, getDB } from "@/lib/db";
-import { downloadBackup, downloadText, importBackup, measurementsCSV, sessionsCSV, strengthCSV, validateBackup } from "@/lib/backup";
+import { downloadBackup, downloadBlob, downloadText, importBackup, measurementsCSV, sessionsCSV, strengthCSV, validateBackup } from "@/lib/backup";
 import { buildICS, sessionReminders, showNotification } from "@/lib/reminders";
 import Link from "next/link";
 import { formatDate, toISODate } from "@/lib/dates";
 import type { Reminders } from "@/lib/types";
-import { Button, Card, CardTitle, Field, Input, Modal, Notice, NumberInput, PageHeader, Segmented, Select, Switch, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, Field, Input, Modal, Notice, PageHeader, Segmented, Select, Switch, useToast } from "@/components/ui";
 
 /** Version and screen facts, shown only here: enough to tell from one screenshot why the top or bottom looks wrong. */
 function ScreenInfo() {
@@ -103,7 +103,6 @@ function ProfileCard() {
 function RemindersCard() {
   const [r, setR] = useKV("reminders");
   const [routine] = useKV("routine");
-  const appointments = useLiveQuery(() => getDB().appointments.toArray(), []) ?? [];
   const [perm, setPerm] = useState<string>("default");
   useEffect(() => setPerm(typeof Notification === "undefined" ? "unsupported" : Notification.permission), []);
   const save = (patch: Partial<Reminders>) => setR({ ...r, ...patch });
@@ -148,18 +147,12 @@ function RemindersCard() {
             </Select>
             <Input type="time" className="w-32" value={r.weeklyMeasurement.time} onChange={(e) => save({ weeklyMeasurement: { ...r.weeklyMeasurement, time: e.target.value } })} aria-label="Heure" />
           </div>
-          <div className="flex items-center gap-3">
-            <div className="flex-1">
-              <Switch checked={r.appointments.enabled} onChange={(v) => save({ appointments: { ...r.appointments, enabled: v } })} label="Rendez-vous" description="heures avant" />
-            </div>
-            <NumberInput className="w-24" min={1} value={r.appointments.hoursBefore} onChange={(v) => save({ appointments: { ...r.appointments, hoursBefore: v ?? 24 } })} aria-label="Heures avant" />
-          </div>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button size="sm" variant="outline" onClick={() => showNotification("HandRecovery", "Rappel test — les notifications fonctionnent.")}>
             Notification de test
           </Button>
-          <Button size="sm" variant="secondary" onClick={() => downloadText("handrecovery-rappels.ics", buildICS(r, routine, appointments), "text/calendar")}>
+          <Button size="sm" variant="secondary" onClick={() => downloadText("handrecovery-rappels.ics", buildICS(r, routine), "text/calendar")}>
             <CalendarPlus size={15} /> Ajouter à mon agenda (.ics)
           </Button>
         </div>
@@ -168,6 +161,31 @@ function RemindersCard() {
         Après un changement d'horaire, ajoutez de nouveau les rappels à votre agenda et supprimez-y les anciens. Les applications web ne peuvent afficher des notifications que lorsqu'elles sont ouvertes ou actives en arrière-plan, et l'iPhone exige qu'elle soit installée sur l'écran d'accueil. Pour des rappels fiables, ajoutez-les aussi à l'agenda de votre téléphone avec le fichier .ics.
       </p>
     </Card>
+  );
+}
+
+/** Files added before the documents screen was removed. Shown only while some are left, so none is lost. */
+function OldFiles() {
+  const docs = useLiveQuery(() => getDB().documents.filter((d) => !!d.blob).toArray(), []);
+  if (!docs?.length) return null;
+  return (
+    <section className="border-t border-border pt-4">
+      <div className="mb-1 text-sm font-semibold">Vos anciens fichiers</div>
+      <p className="mb-2 text-sm text-muted">Téléchargez ceux que vous voulez garder, puis supprimez-les ici.</p>
+      <ul className="divide-y divide-border">
+        {docs.map((d) => (
+          <li key={d.id} className="flex items-center gap-1 py-1 text-sm">
+            <span className="min-w-0 flex-1 truncate">{d.title || d.fileName || "Fichier"}</span>
+            <Button size="icon" variant="ghost" aria-label={`Télécharger ${d.title || d.fileName}`} onClick={() => downloadBlob(d.fileName || "fichier", d.blob!)}>
+              <Download size={16} />
+            </Button>
+            <Button size="icon" variant="ghost" aria-label={`Supprimer ${d.title || d.fileName}`} onClick={async () => { if (confirm("Supprimer définitivement ce fichier ?")) await getDB().documents.delete(d.id!); }}>
+              <Trash2 size={16} />
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -191,7 +209,7 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
       <div className="space-y-4">
         <section>
           <div className="mb-1 text-sm font-semibold">Sauvegarde (JSON)</div>
-          <Switch checked={includeFiles} onChange={setIncludeFiles} label="Inclure documents, photos et vidéos" description="Fichier plus lourd ; contient des images sensibles." />
+          <Switch checked={includeFiles} onChange={setIncludeFiles} label="Inclure photos, vidéos et fichiers" description="Fichier plus lourd ; contient des images sensibles." />
           <div className="mt-2 flex flex-wrap gap-2">
             <Button
               variant="outline"
@@ -227,7 +245,7 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
           </div>
           <p className="mt-2 text-sm">
             {meta.lastBackupAt
-              ? `Dernière sauvegarde : ${formatDate(toISODate(new Date(meta.lastBackupAt)))} (${meta.lastBackupHadFiles ? "avec photos et documents" : "sans photos ni documents"})`
+              ? `Dernière sauvegarde : ${formatDate(toISODate(new Date(meta.lastBackupAt)))} (${meta.lastBackupHadFiles ? "avec photos et fichiers" : "sans photos ni fichiers"})`
               : "Aucune sauvegarde enregistrée pour l'instant."}
           </p>
           {kept != null && (
@@ -248,11 +266,12 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
             <Button size="sm" variant="outline" onClick={async () => downloadText("force.csv", strengthCSV(await getDB().strength.toArray()), "text/csv")}>Force</Button>
           </div>
         </section>
+        <OldFiles />
         <section className="border-t border-border pt-4">
           <div className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-danger">
             <Lock size={14} /> Supprimer toutes les données personnelles
           </div>
-          <p className="mb-2 text-sm text-muted">Efface définitivement séances, mesures, documents, photos et réglages de cet appareil.</p>
+          <p className="mb-2 text-sm text-muted">Efface définitivement séances, mesures, photos et réglages de cet appareil.</p>
           <Button variant="danger" onClick={() => setDelOpen(true)}>
             <Trash2 size={16} /> Tout supprimer
           </Button>
@@ -289,7 +308,7 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
         <p className="text-sm">La restauration remplace tout ce qui est stocké sur cet appareil par le contenu de la sauvegarde. Pensez à sauvegarder d'abord les données actuelles.</p>
         <p className="mt-3 text-sm font-semibold">
           {(importFile as { includesFiles?: boolean } | null)?.includesFiles
-            ? "Cette sauvegarde contient des photos et documents : ils remplaceront ceux de ce téléphone."
+            ? "Cette sauvegarde contient des photos et fichiers : ils remplaceront ceux de ce téléphone."
             : "Cette sauvegarde ne contient ni photos ni fichiers : ceux de ce téléphone seront conservés."}
         </p>
       </Modal>
@@ -316,7 +335,7 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
           </>
         }
       >
-        <p className="text-sm">Action irréversible. Séances, mesures, documents, photos et réglages seront effacés de cet appareil.</p>
+        <p className="text-sm">Action irréversible. Séances, mesures, photos et réglages seront effacés de cet appareil.</p>
         <Field label={`Tapez ${word} pour confirmer`} className="mt-3">
           <Input value={delText} onChange={(e) => setDelText(e.target.value)} autoComplete="off" />
         </Field>

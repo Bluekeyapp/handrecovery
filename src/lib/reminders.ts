@@ -4,7 +4,7 @@
 // Each reminder fires at most once per day/slot, and is skipped when the task is already done.
 
 import { withBase } from "./basePath";
-import type { Appointment, Measurement, Reminders, Routine, SessionLog } from "./types";
+import type { Measurement, Reminders, Routine, SessionLog } from "./types";
 import { addDays, parseISODate, todayISO } from "./dates";
 
 const FIRED_KEY = "hr-reminders-fired";
@@ -44,13 +44,11 @@ export function computeDueReminders(
   routine: Routine,
   sessionsToday: SessionLog[],
   measurements: Measurement[],
-  appointments: Appointment[],
 ): DueReminder[] {
   if (!r.enabled) return [];
   const today = todayISO();
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const due: DueReminder[] = [];
-  const appts: DueReminder[] = [];
   const inWindow = (time: string) => nowMin >= minutesOf(time) && nowMin - minutesOf(time) <= WINDOW_MIN;
   const routineDay = routine.days.includes(now.getDay());
 
@@ -71,20 +69,7 @@ export function computeDueReminders(
     if (!recent) due.push({ key: `${today}:weekly`, title: "Mesures hebdomadaires", body: "Notez la mobilité de vos doigts et de votre poignet." });
   }
 
-  if (r.appointments.enabled) {
-    for (const a of appointments) {
-      if (!a.date) continue;
-      const at = parseISODate(a.date);
-      const [h, m] = (a.time || "09:00").split(":").map(Number);
-      at.setHours(h || 0, m || 0);
-      const hoursUntil = (at.getTime() - now.getTime()) / 3600000;
-      if (hoursUntil > 0 && hoursUntil <= r.appointments.hoursBefore) {
-        appts.push({ key: `appt:${a.id}:${a.date}`, title: "Rendez-vous à venir", body: `${a.kind || ""} ${a.clinician || ""} — ${a.date} ${a.time || ""}`.trim() });
-      }
-    }
-  }
-  // An appointment matters most: only one notification is shown at a time.
-  return [...appts, ...due];
+  return due;
 }
 
 export function filterUnfired(due: DueReminder[]): DueReminder[] {
@@ -128,7 +113,7 @@ const icsEsc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").repl
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
 const localDT = (date: string, time: string) => `${date.replace(/-/g, "")}T${time.replace(":", "")}00`;
 
-export function buildICS(r: Reminders, routine: Routine, appointments: Appointment[]): string {
+export function buildICS(r: Reminders, routine: Routine): string {
   const today = todayISO();
   // A repeating event must start on one of its own days, or calendars add a stray one today.
   const firstOn = (weekdays: number[]) => {
@@ -138,10 +123,10 @@ export function buildICS(r: Reminders, routine: Routine, appointments: Appointme
   const start = firstOn(routine.days);
   const days = routine.days.map((d) => DAY[d]).join(",");
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//HandRecovery//Rappels//FR", "CALSCALE:GREGORIAN"];
-  const ev = (uid: string, start: string, summary: string, desc: string, rrule?: string, durMin = 20, trigger = "PT0M") => {
+  const ev = (uid: string, start: string, summary: string, desc: string, rrule?: string, durMin = 20) => {
     lines.push("BEGIN:VEVENT", `UID:${uid}@handrecovery.local`, `DTSTAMP:${stamp(new Date())}`, `DTSTART:${start}`, `DURATION:PT${durMin}M`, `SUMMARY:${icsEsc(summary)}`, `DESCRIPTION:${icsEsc(desc)}`);
     if (rrule) lines.push(`RRULE:${rrule}`);
-    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsEsc(summary)}`, `TRIGGER:${trigger}`, "END:VALARM", "END:VEVENT");
+    lines.push("BEGIN:VALARM", "ACTION:DISPLAY", `DESCRIPTION:${icsEsc(summary)}`, "TRIGGER:PT0M", "END:VALARM", "END:VEVENT");
   };
   const desc = "C'est l'heure de votre séance.";
   if (days) {
@@ -151,10 +136,6 @@ export function buildICS(r: Reminders, routine: Routine, appointments: Appointme
   }
   if (r.weeklyMeasurement.enabled) {
     ev("weekly", localDT(firstOn([r.weeklyMeasurement.weekday]), r.weeklyMeasurement.time), "HandRecovery – mesures hebdomadaires", "Notez la mobilité des doigts et du poignet.", `FREQ=WEEKLY;BYDAY=${DAY[r.weeklyMeasurement.weekday]}`, 10);
-  }
-  for (const a of appointments) {
-    if (!a.date || a.date < today) continue;
-    ev(`appt-${a.id}`, localDT(a.date, a.time || "09:00"), `${a.kind || "Rendez-vous"} – ${a.clinician}`.trim(), `${a.location}\n${a.notes}`, undefined, 60, r.appointments.enabled ? `-PT${r.appointments.hoursBefore}H` : "PT0M");
   }
   lines.push("END:VCALENDAR");
   return lines.join("\r\n");

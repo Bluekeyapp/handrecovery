@@ -15,14 +15,13 @@ Tout est enregistré uniquement dans le téléphone : pas de compte, rien n'est 
 
 | Domaine | Dossier |
 | --- | --- |
-| Accueil : séance du jour, routine, prochain rendez-vous | `src/app/page.tsx` |
+| Accueil : séance du jour, routine | `src/app/page.tsx` |
 | Bibliothèque de 28 exercices avec une main 3D animée | `src/app/exercises`, `src/lib/exercises.ts`, `src/components/HandIllustration.tsx`, `src/lib/handPoses.ts` (positions), `src/lib/hand3d.ts` (rendu) |
 | Routine et séance guidée (minuteur, répétitions, sons, repos, pause) | `src/app/routine`, `src/app/session` |
 | Rythme des exercices : une seule horloge pour le minuteur et la main en 3D | `src/lib/pace.ts`, `src/lib/player.ts`, `src/lib/cues.ts` |
 | Mesures de mobilité, photos et vidéos privées | `src/app/mobility` |
 | Force : équipement, charges et répétitions | `src/app/strength` |
 | Séances enregistrées : corriger, supprimer, reprendre | `src/app/history`, `src/lib/sessions.ts` |
-| Rendez-vous et documents | `src/app/records` |
 | Rappels, agenda (.ics), sauvegarde, CSV, suppression totale | `src/app/settings`, `src/lib/reminders.ts`, `src/lib/backup.ts` |
 
 Technologies : Next.js (export statique), React, TypeScript, Tailwind CSS v4, Dexie (IndexedDB), Recharts, Vitest.
@@ -30,8 +29,8 @@ Technologies : Next.js (export statique), React, TypeScript, Tailwind CSS v4, De
 ## Données et confidentialité
 
 - Tout est stocké dans IndexedDB, dans le navigateur. Pas de compte, pas de serveur, pas de statistiques, aucun appel à un service tiers.
-- Les sauvegardes sont des fichiers JSON que vous téléchargez vous-même ; photos et documents n'y sont inclus que si vous le choisissez.
-- Ce que les anciennes versions enregistraient (douleur, symptômes, questions, autorisations, profil médical) n'est plus affiché, mais reste sur le téléphone et dans les sauvegardes.
+- Les sauvegardes sont des fichiers JSON que vous téléchargez vous-même ; photos et fichiers n'y sont inclus que si vous le choisissez.
+- Ce que les anciennes versions enregistraient (douleur, symptômes, questions, rendez-vous, autorisations, profil médical) n'est plus affiché, mais reste sur le téléphone et dans les sauvegardes.
 
 ## Pour les développeurs
 

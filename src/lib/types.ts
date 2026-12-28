@@ -167,19 +167,10 @@ export interface StrengthLog {
   notes: string;
 }
 
-export type DocCategory =
-  | "operation"
-  | "xray"
-  | "prescription"
-  | "physio"
-  | "surgeon"
-  | "crps"
-  | "clearance"
-  | "other";
-
+/** Files added in older versions. New ones can no longer be added. */
 export interface MedicalDocument {
   id?: number;
-  category: DocCategory;
+  category: string;
   title: string;
   date: string;
   notes: string;
@@ -187,16 +178,6 @@ export interface MedicalDocument {
   mime: string;
   blob: Blob | null;
   createdAt: string;
-}
-
-export interface Appointment {
-  id?: number;
-  date: string;
-  time: string;
-  clinician: string;
-  kind: string;
-  location: string;
-  notes: string;
 }
 
 export interface MediaItem {
@@ -231,5 +212,4 @@ export interface Reminders {
   afternoon?: ReminderSlot;
   evening?: ReminderSlot;
   weeklyMeasurement: ReminderSlot & { weekday: number };
-  appointments: { enabled: boolean; hoursBefore: number };
 }

@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { backupDue, exportBackup, importBackup, measurementsCSV, sessionsCSV, validateBackup } from "@/lib/backup";
-import { addDays, localTime, todayISO } from "@/lib/dates";
+import { addDays, localTime } from "@/lib/dates";
 import { HandRecoveryDB, KV_DEFAULTS, ensureInitialised, getKV, startProfile } from "@/lib/db";
 import { DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultRoutineItem } from "@/lib/defaults";
 import { EXERCISES } from "@/lib/exercises";
@@ -43,23 +43,18 @@ describe("reminders", () => {
   const routine = { ...DEFAULT_ROUTINE, sessionsPerDay: 3, sessionTimes: ["07:30", "13:00", "20:00"] };
   const on: Reminders = { ...DEFAULT_REMINDERS, enabled: true, weeklyMeasurement: { ...DEFAULT_REMINDERS.weeklyMeasurement, enabled: false } };
   it("fire at the session time, unless that session is done", () => {
-    expect(computeDueReminders(at(7, 35), on, routine, [], [], [])).toHaveLength(1);
-    expect(computeDueReminders(at(9, 5), on, routine, [], [], [])).toHaveLength(0);
+    expect(computeDueReminders(at(7, 35), on, routine, [], [])).toHaveLength(1);
+    expect(computeDueReminders(at(9, 5), on, routine, [], [])).toHaveLength(0);
     const done = [ses({ startedAt: at(12, 30).toISOString() })];
-    expect(computeDueReminders(at(7, 35), on, routine, done, [], [])).toHaveLength(0);
-    expect(computeDueReminders(at(13, 5), on, routine, done, [], [])).toHaveLength(1);
+    expect(computeDueReminders(at(7, 35), on, routine, done, [])).toHaveLength(0);
+    expect(computeDueReminders(at(13, 5), on, routine, done, [])).toHaveLength(1);
   });
-  it("an appointment comes before a session due at the same moment", () => {
-    const appt = { id: 1, date: addDays(todayISO(), 1), time: "18:00", clinician: "", kind: "", location: "", notes: "" };
-    expect(computeDueReminders(at(18, 5), on, DEFAULT_ROUTINE, [], [], [appt]).map((d) => d.key.split(":")[0])).toEqual(["appt", todayISO()]);
-  });
-  it("the calendar has every session at its time, on a chosen day, and warns before appointments", () => {
+  it("the calendar has every session at its time, on a chosen day", () => {
     const other = (new Date().getDay() + 3) % 7;
-    const ics = buildICS(on, { ...routine, days: [other] }, [{ id: 1, date: "2099-01-05", time: "10:00", clinician: "X", kind: "", location: "", notes: "" }]);
+    const ics = buildICS(on, { ...routine, days: [other] });
     for (const h of ["T073000", "T130000", "T200000"]) expect(ics).toContain(h);
     const d = /UID:session-1@[\s\S]*?DTSTART:(\d{4})(\d\d)(\d\d)T/.exec(ics)!;
     expect(new Date(+d[1], +d[2] - 1, +d[3]).getDay()).toBe(other);
-    expect(ics).toContain("TRIGGER:-PT24H");
   });
   it("an added session never shares another one's time, up to six a day", () => {
     expect(resizeSessionTimes(["07:30", "18:00"], 3)).toEqual(["07:30", "09:00", "18:00"]);
@@ -131,7 +126,7 @@ describe("backup reminder", () => {
 describe("stored data", () => {
   let db: HandRecoveryDB;
   let n = 0;
-  const file = (title: string) => ({ category: "xray" as const, title, date: T, notes: "", fileName: `${title}.pdf`, mime: "", blob: new Blob([title]), createdAt: title });
+  const file = (title: string) => ({ category: "xray", title, date: T, notes: "", fileName: `${title}.pdf`, mime: "", blob: new Blob([title]), createdAt: title });
   const texts = async () => Promise.all((await db.documents.toArray()).map(async (d) => [d.title, d.blob && (await d.blob.text())]));
   const copy = async (files: boolean) => JSON.parse(JSON.stringify(await exportBackup(files, db)));
   beforeEach(async () => {
@@ -154,9 +149,10 @@ describe("stored data", () => {
     await deleteSession(s, db);
     expect(await db.sessions.count()).toBe(0);
   });
-  it("what older versions stored (pain, questions, clearance, profile) stays, and is in the backups", async () => {
+  it("what older versions stored (pain, questions, appointments, clearance, profile) stays, and is in the backups", async () => {
     await db.symptoms.add({ date: T, painBefore: 3 });
     await db.questions.add({ text: "?", order: 0 });
+    await db.appointments.add({ date: T, time: "10:00" });
     await db.kv.put({ key: "clearance", value: { restrictions: "r" } });
     await db.kv.put({ key: "profile", value: { hand: "left", displayName: "A", diagnosis: "d" } });
     await startProfile("left", db);
@@ -166,6 +162,7 @@ describe("stored data", () => {
     await importBackup(backup, other);
     expect(await other.symptoms.toArray()).toMatchObject([{ painBefore: 3 }]);
     expect(await other.questions.count()).toBe(1);
+    expect(await other.appointments.count()).toBe(1);
     expect((await other.kv.get("clearance"))?.value).toEqual({ restrictions: "r" });
     expect(await getKV("profile", other)).toMatchObject({ displayName: "A", diagnosis: "d" });
   });
