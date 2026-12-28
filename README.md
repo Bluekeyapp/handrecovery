@@ -18,7 +18,7 @@ Tout est enregistré uniquement dans le téléphone : pas de compte, rien n'est 
 | Accueil : séance du jour, routine | `src/app/page.tsx` |
 | Bibliothèque de 28 exercices avec une main 3D animée | `src/app/exercises`, `src/lib/exercises.ts`, `src/components/HandIllustration.tsx`, `src/lib/handPoses.ts` (positions), `src/lib/hand3d.ts` (rendu) |
 | Routine et séance guidée (minuteur, répétitions, sons, repos, pause) | `src/app/routine`, `src/app/session` |
-| Choix des exercices de chaque séance, à tour de rôle | `src/lib/plan.ts` |
+| Contenu de chaque séance : une base à chaque fois, l'étape SDRC (gauche/droite, imagerie, miroir), les autres à tour de rôle | `src/lib/plan.ts` |
 | Rythme des exercices : une seule horloge pour le minuteur et la main en 3D | `src/lib/pace.ts`, `src/lib/player.ts`, `src/lib/cues.ts` |
 | Force : équipement, charges et répétitions | `src/app/strength` |
 | Séances enregistrées : corriger, supprimer, reprendre | `src/app/history`, `src/lib/sessions.ts` |

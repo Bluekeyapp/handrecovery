@@ -72,6 +72,8 @@ export interface RoutineItem {
   restSec: number;
   /** minutes, for timed exercises */
   minutes?: number;
+  /** part of every session */
+  core?: boolean;
   doseSource: DoseSource;
 }
 
@@ -81,8 +83,14 @@ export interface Routine {
   /** 0 = Sunday … 6 = Saturday */
   days: number[];
   items: RoutineItem[];
-  /** exercises in one session, taking turns through the routine; 0 = all of them */
-  perSession: number;
+  /** exercises that take turns, added to the base of every session; -1 = all of them */
+  extras: number;
+  /** 1 left/right recognition, 2 imagined movement, 3 mirror */
+  sdrcStep: 1 | 2 | 3;
+  /** day the current step was started */
+  sdrcStepSince: string;
+  /** show the reminder to warm the hand first */
+  heat: boolean;
   updatedAt: string;
 }
 

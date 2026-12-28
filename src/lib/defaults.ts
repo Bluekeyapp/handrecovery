@@ -1,5 +1,5 @@
 import type { Profile, Reminders, Routine, RoutineItem } from "./types";
-import { DEFAULT_ROUTINE_IDS, getExercise } from "./exercises";
+import { CORE_IDS, DEFAULT_ROUTINE_IDS, getExercise } from "./exercises";
 
 export const DEFAULT_PROFILE: Profile = { hand: "left", displayName: "" };
 
@@ -14,16 +14,20 @@ export function defaultRoutineItem(exerciseId: string, enabled = true): RoutineI
     holdSec: ref?.holdSec ?? 3,
     restSec: ref?.restSec ?? 30,
     minutes: ex?.mode === "timed" ? 2 : undefined,
+    core: CORE_IDS.includes(exerciseId),
     doseSource: "reference",
   };
 }
 
 export const DEFAULT_ROUTINE: Routine = {
-  sessionsPerDay: 2,
-  sessionTimes: ["09:00", "18:00"],
+  sessionsPerDay: 3,
+  sessionTimes: ["09:00", "14:00", "18:00"],
   days: [0, 1, 2, 3, 4, 5, 6],
   items: DEFAULT_ROUTINE_IDS.map((id) => defaultRoutineItem(id)),
-  perSession: 8,
+  extras: 1,
+  sdrcStep: 1,
+  sdrcStepSince: "",
+  heat: false,
   updatedAt: "",
 };
 

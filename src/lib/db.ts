@@ -14,7 +14,8 @@ import type {
   Side,
   StrengthLog,
 } from "./types";
-import { DEFAULT_ROUTINE_IDS, getExercise } from "./exercises";
+import { CORE_IDS, DEFAULT_ROUTINE_IDS, getExercise } from "./exercises";
+import { resizeSessionTimes } from "./reminders";
 import { DEFAULT_PROFILE, DEFAULT_REMINDERS, DEFAULT_ROUTINE } from "./defaults";
 
 export interface KVRow {
@@ -44,7 +45,7 @@ export const KV_DEFAULTS: KVTypes = {
   profile: DEFAULT_PROFILE,
   routine: DEFAULT_ROUTINE,
   reminders: DEFAULT_REMINDERS,
-  meta: { initialisedAt: "", disclaimerAcceptedAt: "", schema: 4, lastBackupAt: "", lastBackupHadFiles: false, backupSnoozedUntil: "" },
+  meta: { initialisedAt: "", disclaimerAcceptedAt: "", schema: 5, lastBackupAt: "", lastBackupHadFiles: false, backupSnoozedUntil: "" },
 };
 
 export class HandRecoveryDB extends Dexie {
@@ -122,6 +123,7 @@ async function migrate(db: HandRecoveryDB): Promise<void> {
   if (schema < 2) await updateHolds(db);
   if (schema < 3) await removeExamples(db);
   if (schema < 4) await fillRoutine(db);
+  if (schema < 5) await addBase(db);
 }
 
 /** The first routine held 9 exercises, always the same. Adds all the others but strength; doses and order are kept. */
@@ -132,6 +134,17 @@ async function fillRoutine(db: HandRecoveryDB): Promise<void> {
     for (const d of DEFAULT_ROUTINE.items) if (!items.some((i) => i.exerciseId === d.exerciseId)) items.push(d);
     await setKV("routine", { ...routine, items }, db);
     await setKV("meta", { ...(await getKV("meta", db)), schema: 4 }, db);
+  });
+}
+
+/** Sessions became a fixed base plus a few exercises in turn, shorter and at least three times a day. */
+async function addBase(db: HandRecoveryDB): Promise<void> {
+  await db.transaction("rw", db.kv, async () => {
+    const { perSession, ...old } = (await getKV("routine", db)) as Routine & { perSession?: number };
+    const n = Math.max(3, old.sessionsPerDay);
+    const items = old.items.map((i) => ({ ...i, core: i.core ?? CORE_IDS.includes(i.exerciseId) }));
+    await setKV("routine", { ...old, items, extras: perSession === 0 ? -1 : perSession === 12 ? 4 : 1, sessionsPerDay: n, sessionTimes: resizeSessionTimes(old.sessionTimes, n) }, db);
+    await setKV("meta", { ...(await getKV("meta", db)), schema: 5 }, db);
   });
 }
 

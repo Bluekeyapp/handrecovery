@@ -4,8 +4,8 @@ import { backupDue, exportBackup, importBackup, sessionsCSV, validateBackup } fr
 import { addDays, localTime } from "@/lib/dates";
 import { HandRecoveryDB, KV_DEFAULTS, ensureInitialised, getKV, startProfile } from "@/lib/db";
 import { DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultRoutineItem } from "@/lib/defaults";
-import { EXERCISES, getExercise } from "@/lib/exercises";
-import { nextExercises } from "@/lib/plan";
+import { EXERCISES, SDRC_STEPS, getExercise } from "@/lib/exercises";
+import { nextExercises, planMinutes } from "@/lib/plan";
 import { buildICS, computeDueReminders, resizeSessionTimes, sessionReminders } from "@/lib/reminders";
 import { closestSlot, deleteSession, saveSession, updateSession } from "@/lib/sessions";
 import { forHand } from "@/lib/side";
@@ -66,27 +66,43 @@ describe("reminders", () => {
 });
 
 describe("what the next session holds", () => {
-  const ids = (r: Routine, s: SessionLog[]) => nextExercises(r, s).map((i) => i.exerciseId);
-  const cat = (id: string) => getExercise(id)!.category;
-  const did = (list: string[], day: number, reached = list.length): SessionLog => ses({ startedAt: `2026-12-${10 + day}T09:00:00.000Z`, items: list.map((exerciseId, n) => ({ exerciseId, plannedSets: 1, plannedReps: 3, setsDone: 0, repsDone: n < reached ? 3 : 0, skipped: false })) });
-  it("starts with fingers, wrist and SDRC, mixed", () => {
+  const ids = (r: Routine, s: SessionLog[], today?: string) => nextExercises(r, s, today).map((i) => i.exerciseId);
+  const did = (list: string[], n: number, reached = list.length): SessionLog => ses({ startedAt: `2026-12-10T${String(8 + n).padStart(2, "0")}:00:00.000Z`, date: "2026-12-10", items: list.map((exerciseId, k) => ({ exerciseId, plannedSets: 1, plannedReps: 3, setsDone: 0, repsDone: k < reached ? 3 : 0, skipped: false })) });
+  const run = (r: Routine, times: number) => { const log: SessionLog[] = []; for (let n = 0; n < times; n++) log.push(did(ids(r, log), n)); return log; };
+  const CORE = ["tendon-gliding", "thumb-opposition", "wrist-flexion", "wrist-extension", "pronation", "supination"];
+  it("is short: the base, the SDRC step and one more", () => {
+    expect(ids(DEFAULT_ROUTINE, []).slice(0, 7)).toEqual([...CORE, "laterality"]);
+    expect(ids(DEFAULT_ROUTINE, [])).toHaveLength(8);
+    expect(planMinutes(nextExercises(DEFAULT_ROUTINE, []))).toBeLessThanOrEqual(15);
+  });
+  it("the base is in every session, and all the others come in turn", () => {
+    const log = run(DEFAULT_ROUTINE, 16);
+    for (const s of log) expect(s.items.map((i) => i.exerciseId)).toEqual(expect.arrayContaining(CORE));
+    const extras = log.map((s) => s.items.at(-1)!.exerciseId);
+    const later = EXERCISES.filter((e) => e.category !== "strength" && !CORE.includes(e.id) && !SDRC_STEPS.includes(e.id)).map((e) => e.id);
+    expect([...new Set(extras)].sort()).toEqual(later.sort());
+    extras.slice(1).forEach((x, n) => expect(x).not.toBe(extras[n]));
+  });
+  it("motor imagery follows its steps and never mixes them", () => {
+    ([1, 2, 3] as const).forEach((sdrcStep) => {
+      for (const extras of [1, -1]) {
+        const seen = new Set(run({ ...DEFAULT_ROUTINE, sdrcStep, extras }, 6).flatMap((s) => s.items.map((i) => i.exerciseId)));
+        expect(SDRC_STEPS.filter((x) => seen.has(x))).toEqual([SDRC_STEPS[sdrcStep - 1]]);
+      }
+    });
+  });
+  it("starts with what the last session did not reach", () => {
     const first = ids(DEFAULT_ROUTINE, []);
-    expect(first).toHaveLength(8);
-    expect(new Set(first.slice(0, 3).map(cat))).toEqual(new Set(["finger", "wrist", "crps"]));
+    expect(ids(DEFAULT_ROUTINE, [did(first, 0, 2)]).slice(0, 4)).toEqual(CORE.slice(2));
   });
-  it("goes through the whole routine before repeating", () => {
-    const log: SessionLog[] = [];
-    for (let d = 0; d < 3; d++) log.push(did(ids(DEFAULT_ROUTINE, log), d));
-    expect(new Set(log.flatMap((s) => s.items.map((i) => i.exerciseId))).size).toBe(20);
-    expect(log[1].items.some((i) => log[0].items.some((x) => x.exerciseId === i.exerciseId))).toBe(false);
+  it("strength comes last, and every other day", () => {
+    const r = { ...DEFAULT_ROUTINE, extras: 4, items: [...DEFAULT_ROUTINE.items, defaultRoutineItem("str-grip")] };
+    const first = ids(r, [], "2026-12-10");
+    expect(first.at(-1)).toBe("str-grip");
+    const log = [did(first, 0)];
+    expect(ids(r, log, "2026-12-11")).not.toContain("str-grip");
+    expect(ids(r, log, "2026-12-12")).toContain("str-grip");
   });
-  it("stopping after two exercises does not bring the same two back", () => {
-    const first = ids(DEFAULT_ROUTINE, []);
-    const second = ids(DEFAULT_ROUTINE, [did(first, 0, 2)]);
-    expect(second).not.toContain(first[0]);
-    expect(second).not.toContain(first[1]);
-  });
-  it("all = the routine in its own order", () => expect(ids({ ...DEFAULT_ROUTINE, perSession: 0 }, [])).toEqual(DEFAULT_ROUTINE.items.map((i) => i.exerciseId)));
 });
 
 describe("which session was it", () => {
@@ -193,7 +209,7 @@ describe("stored data", () => {
     expect(await db.sessions.count()).toBe(0);
   });
   it("an older routine gets the missing exercises once, but no strength, and keeps its doses", async () => {
-    const old = { ...DEFAULT_ROUTINE, perSession: undefined, items: [{ ...defaultRoutineItem("wrist-flexion"), reps: 12 }, defaultRoutineItem("pronation", false)] };
+    const old = { ...DEFAULT_ROUTINE, perSession: 8, sessionsPerDay: 2, sessionTimes: ["09:00", "18:00"], items: [{ ...defaultRoutineItem("wrist-flexion"), reps: 12 }, defaultRoutineItem("pronation", false)] };
     await db.kv.put({ key: "routine", value: old });
     await db.kv.put({ key: "meta", value: { ...(await getKV("meta", db)), schema: 3 } });
     await ensureInitialised(db);
@@ -201,6 +217,9 @@ describe("stored data", () => {
     expect(r.items).toHaveLength(20);
     expect(r.items[0]).toMatchObject({ exerciseId: "wrist-flexion", reps: 12 });
     expect(r.items.every((i) => i.enabled && getExercise(i.exerciseId)!.category !== "strength")).toBe(true);
+    expect(r).toMatchObject({ extras: 1, sdrcStep: 1, sessionsPerDay: 3, sessionTimes: ["09:00", "14:00", "18:00"] });
+    expect(r).not.toHaveProperty("perSession");
+    expect(r.items.filter((i) => i.core)).toHaveLength(6);
     await db.kv.put({ key: "routine", value: { ...r, items: r.items.slice(0, 2) } });
     await ensureInitialised(db);
     expect((await getKV("routine", db)).items).toHaveLength(2);

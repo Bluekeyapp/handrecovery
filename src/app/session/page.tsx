@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { CheckCircle2, ChevronDown, Hand, Pause, Play, Plus, RotateCcw, SkipForward, Square, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, Flame, Hand, Pause, Play, Plus, RotateCcw, SkipForward, Square, X } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { useKV, useSessions } from "@/lib/hooks";
 import { getExercise } from "@/lib/exercises";
@@ -257,6 +257,11 @@ export default function SessionPage() {
             <X size={22} />
           </Link>
         </div>
+        {routine.heat && (
+          <Notice tone="neutral" icon={<Flame size={18} className="text-accent" />} title="Réchauffez d'abord votre main">
+            5 à 10 minutes, avec une serviette ou de l&apos;eau chaude, jamais brûlante. Passez si la chaleur vous gêne aujourd&apos;hui.
+          </Notice>
+        )}
         <Card>
           <div className="mb-2 text-sm font-semibold">
             Programme du jour · {plan.length} exercices{plan.length > 0 && ` · ≈ ${planMin} min`}

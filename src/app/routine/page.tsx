@@ -5,7 +5,8 @@ import { ArrowDown, ArrowUp, CalendarDays, Info, ListChecks, Play, Plus, RotateC
 import { usePrefs } from "@/lib/prefs";
 import { resizeSessionTimes } from "@/lib/reminders";
 import { useKV, useSessions } from "@/lib/hooks";
-import { EXERCISES, getExercise, CATEGORY_LABEL, CATEGORY_ORDER } from "@/lib/exercises";
+import { EXERCISES, getExercise, CATEGORY_LABEL, CATEGORY_ORDER, SDRC_STEPS } from "@/lib/exercises";
+import { formatDate, todayISO } from "@/lib/dates";
 import { nextExercises, planMinutes } from "@/lib/plan";
 import { defaultRoutineItem } from "@/lib/defaults";
 import type { ExerciseCategory, Routine, RoutineItem } from "@/lib/types";
@@ -36,6 +37,13 @@ export default function RoutinePage() {
 
   const available = EXERCISES.filter((e) => !routine.items.some((i) => i.exerciseId === e.id && i.enabled));
   const next = nextExercises(routine, sessions);
+  const base = routine.items.filter((i) => i.enabled && i.core).length;
+  const setStep = (sdrcStep: Routine["sdrcStep"]) => {
+    // Choosing a step also puts its exercise back in the routine if it had been removed.
+    const id = SDRC_STEPS[sdrcStep - 1];
+    const items = routine.items.some((i) => i.exerciseId === id) ? routine.items.map((i) => (i.exerciseId === id ? { ...i, enabled: true } : i)) : [...routine.items, defaultRoutineItem(id)];
+    save({ sdrcStep, sdrcStepSince: todayISO(), items });
+  };
   const toggleCategory = (c: ExerciseCategory, on: boolean) => {
     const ids = EXERCISES.filter((e) => e.category === c).map((e) => e.id);
     const items = routine.items.map((i) => (ids.includes(i.exerciseId) ? { ...i, enabled: on } : i));
@@ -59,22 +67,44 @@ export default function RoutinePage() {
       <div className="grid grid-cols-1 gap-5">
         <Card>
           <CardTitle icon={<ListChecks size={18} />}>Mes séances</CardTitle>
-          <Field label="Exercices par séance">
+          <p className="text-sm">
+            <strong>{base} à chaque séance</strong>, les plus utiles plusieurs fois par jour. Les autres passent à tour de rôle.
+          </p>
+          <Field label="Exercices à tour de rôle, par séance" className="mt-4">
             <div className="grid grid-cols-4 gap-1.5">
-              {[5, 8, 12, 0].map((n) => (
-                <button key={n} type="button" onClick={() => save({ perSession: n })} aria-pressed={routine.perSession === n} className={cn("tabular h-11 rounded-[var(--radius-sm)] border font-semibold", routine.perSession === n ? "border-accent bg-accent-fill text-accent-text" : "border-border")}>
-                  {n || "Tous"}
+              {[1, 2, 4, -1].map((n) => (
+                <button key={n} type="button" onClick={() => save({ extras: n })} aria-pressed={routine.extras === n} className={cn("tabular h-11 rounded-[var(--radius-sm)] border font-semibold", routine.extras === n ? "border-accent bg-accent-fill text-accent-text" : "border-border")}>
+                  {n < 0 ? "Tous" : n}
                 </button>
               ))}
             </div>
           </Field>
-          {routine.perSession > 0 && <p className="mt-2 text-xs text-muted">Chaque séance prend ceux que vous n&apos;avez pas faits depuis le plus longtemps : ils passent tous à leur tour.</p>}
+          {routine.items.some((i) => i.enabled && SDRC_STEPS.includes(i.exerciseId)) && (
+            <Field label="Étape SDRC, à chaque séance" className="mt-4">
+              <div className="grid grid-cols-3 gap-1.5">
+                {(["Gauche/droite", "Imagerie", "Miroir"] as const).map((label, k) => {
+                  const step = (k + 1) as Routine["sdrcStep"];
+                  const on = routine.sdrcStep === step;
+                  return (
+                    <button key={label} type="button" onClick={() => !on && setStep(step)} aria-pressed={on} className={cn("rounded-[var(--radius-sm)] border px-1 py-2 text-sm font-semibold", on ? "border-accent bg-accent-fill text-accent-text" : "border-border")}>
+                      <span className="block text-xs font-normal opacity-80">Étape {step}</span>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="mt-2 text-xs text-muted">
+                {routine.sdrcStepSince && `Commencée le ${formatDate(routine.sdrcStepSince)}. `}Dans les études, environ 2 semaines par étape, dans cet ordre. Passez à la suivante quand vous voulez.
+              </p>
+            </Field>
+          )}
           <div className="mt-3 divide-y divide-border">
             {CATEGORY_ORDER.map((c) => {
               const ids = EXERCISES.filter((e) => e.category === c).map((e) => e.id);
               const n = routine.items.filter((i) => i.enabled && ids.includes(i.exerciseId)).length;
-              return <Switch key={c} checked={n > 0} onChange={(v) => toggleCategory(c, v)} label={CATEGORY_LABEL[c]} description={`${n} sur ${ids.length} exercices`} />;
+              return <Switch key={c} checked={n > 0} onChange={(v) => toggleCategory(c, v)} label={CATEGORY_LABEL[c]} description={`${n} sur ${ids.length} exercices${c === "strength" ? " · un jour sur deux" : ""}`} />;
             })}
+            <Switch checked={routine.heat} onChange={(heat) => save({ heat })} label="Chaleur avant la séance" description="Rappelle de réchauffer la main 5 à 10 minutes." />
           </div>
         </Card>
         <Card className="h-fit">
@@ -144,6 +174,7 @@ export default function RoutinePage() {
                       <div className="tabular text-xs text-muted">
                         {ex.mode === "timed" ? `${item.minutes ?? 2} min` : `${item.sets} × ${item.reps} ${ex.repUnit ? `${ex.repUnit}${item.reps > 1 ? "s" : ""}` : "rép."} · tenir ${item.holdSec} s · repos ${item.restSec} s`}
                       </div>
+                      {item.enabled && (item.core || SDRC_STEPS.includes(item.exerciseId)) && <div className="mt-0.5 text-xs font-semibold text-accent">{SDRC_STEPS.includes(item.exerciseId) ? `Étape SDRC ${SDRC_STEPS.indexOf(item.exerciseId) + 1}` : "À chaque séance"}</div>}
                     </button>
                     <Switch checked={item.enabled} onChange={(v) => updateItem(item.exerciseId, { enabled: v })} label={<span className="sr-only">Activé</span>} />
                   </div>
@@ -169,6 +200,7 @@ export default function RoutinePage() {
                           ))}
                         </div>
                       )}
+                      {!SDRC_STEPS.includes(item.exerciseId) && <Switch checked={!!item.core} onChange={(core) => updateItem(item.exerciseId, { core })} label="À chaque séance" description="Sinon, il passe à tour de rôle." />}
                       <Button size="sm" variant="ghost" className="text-danger" onClick={() => save({ items: routine.items.filter((i) => i.exerciseId !== item.exerciseId) })}>
                         <Trash2 size={15} /> Retirer de la liste
                       </Button>
@@ -179,7 +211,7 @@ export default function RoutinePage() {
             })}
           </ol>
           <p className="mt-3 text-xs text-muted">Touchez un exercice pour modifier son dosage. Utilisez les flèches pour changer l'ordre.</p>
-          <Button size="sm" variant="outline" className="mt-3" onClick={() => { save({ items: routine.items.map((i) => ({ ...defaultRoutineItem(i.exerciseId, i.enabled) })) }); toast("Dosages de départ restaurés"); }}>
+          <Button size="sm" variant="outline" className="mt-3" onClick={() => { save({ items: routine.items.map((i) => ({ ...defaultRoutineItem(i.exerciseId, i.enabled), core: i.core })) }); toast("Dosages de départ restaurés"); }}>
             <RotateCcw size={15} /> Remettre les dosages de départ
           </Button>
         </Card>

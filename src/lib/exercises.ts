@@ -567,3 +567,8 @@ export const CATEGORY_ORDER: ExerciseCategory[] = ["finger", "wrist", "crps", "s
 
 /** Starting routine: everything except strength work, which needs equipment and is one tap away in Routine. */
 export const DEFAULT_ROUTINE_IDS = EXERCISES.filter((e) => e.category !== "strength").map((e) => e.id);
+
+/** Done in every session: hospital leaflets ask for the same few movements several times a day. */
+export const CORE_IDS = ["tendon-gliding", "thumb-opposition", "wrist-flexion", "wrist-extension", "pronation", "supination"];
+/** The three steps of motor imagery, in the order used by the studies. */
+export const SDRC_STEPS = ["laterality", "motor-imagery", "mirror-therapy"];
