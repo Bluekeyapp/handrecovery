@@ -109,12 +109,6 @@ export function Notice({ tone = "info", icon, title, children, className, action
   );
 }
 
-
-export function SampleBadge() {
-  const { t } = usePrefs();
-  return <Badge tone="warn">{t("Sample", "Exemple")}</Badge>;
-}
-
 // ---------------------------------------------------------------------------
 /** True when the only child is a single text-entry control, which a wrapping <label> can name. */
 function isSingleControl(children: ReactNode) {

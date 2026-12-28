@@ -1,23 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { buildReport, type ReportInput } from "@/lib/report";
 import { generateReportPDF } from "@/lib/pdf";
-import { buildSampleData } from "@/lib/sample";
-import { DEFAULT_CLEARANCE, DEFAULT_PHASE, DEFAULT_PROFILE, DEFAULT_ROUTINE, defaultQuestions } from "@/lib/defaults";
+import { buildRecords } from "./records";
+import { DEFAULT_CLEARANCE, DEFAULT_PROFILE, DEFAULT_ROUTINE, defaultQuestions } from "@/lib/defaults";
 import { addDays } from "@/lib/dates";
 import { measurementsCSV, symptomsCSV } from "@/lib/backup";
 
 const today = "2026-12-21";
-const sample = buildSampleData(today);
+const sample = buildRecords(today);
 
 function input(over: Partial<ReportInput> = {}): ReportInput {
   return {
     from: addDays(today, -6),
     to: today,
-    includeSample: true,
     lang: "en",
     profile: DEFAULT_PROFILE,
     clearance: DEFAULT_CLEARANCE,
-    phase: DEFAULT_PHASE,
     routine: DEFAULT_ROUTINE,
     symptoms: sample.symptoms,
     sessions: sample.sessions,
@@ -32,13 +30,6 @@ function input(over: Partial<ReportInput> = {}): ReportInput {
 }
 
 describe("report", () => {
-  it("flags sample data and excludes it when asked", () => {
-    expect(buildReport(input()).containsSample).toBe(true);
-    const r = buildReport(input({ includeSample: false }));
-    expect(r.containsSample).toBe(false);
-    expect(r.current.loggedDays ?? 0).toBe(0);
-  });
-
   it("never states healing or approval that was not recorded", () => {
     const r = buildReport(input());
     const text = JSON.stringify(r.observations ?? []);

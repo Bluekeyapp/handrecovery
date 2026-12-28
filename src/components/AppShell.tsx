@@ -6,9 +6,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Activity, CalendarCheck, ListChecks, Dumbbell, FileText, FolderHeart, Hand, LayoutDashboard, Menu, Ruler, Settings, WifiOff, X } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { usePrefs } from "@/lib/prefs";
-import { ensureInitialised, getDB, getKV, clearSampleData } from "@/lib/db";
+import { ensureInitialised, getDB, getKV, setKV } from "@/lib/db";
 import { withBase } from "@/lib/basePath";
-import { useKV } from "@/lib/hooks";
 import { cn, Button, ToastProvider } from "./ui";
 import { LogoMark } from "./Logo";
 import { Onboarding } from "./Onboarding";
@@ -58,33 +57,20 @@ function ReminderEngine() {
       const [sessionsToday, measurements, appointments] = await Promise.all([db.sessions.where("date").equals(today).toArray(), db.measurements.toArray(), db.appointments.toArray()]);
       const due = filterUnfired(computeDueReminders(new Date(), r, routine, sessionsToday, measurements, appointments, t));
       if (!due.length) return;
-      // never more than one notification at a time
+      // Never more than one notification at a time: the others follow at the next checks.
       const first = due[0];
-      const shown = await showNotification(first.title, first.body);
-      if (shown) markFired(due.map((d) => d.key));
+      if (!(await showNotification(first.title, first.body))) return;
+      markFired([first.key]);
+      if (first.key.endsWith(":assessment")) {
+        const now = await getKV("reminders");
+        await setKV("reminders", { ...now, assessment: { ...now.assessment, since: today } });
+      }
     };
     check();
     const id = setInterval(check, 60_000);
     return () => clearInterval(id);
   }, [t]);
   return null;
-}
-
-function SampleBanner() {
-  const { t } = usePrefs();
-  const [meta] = useKV("meta");
-  if (!meta.sampleLoaded) return null;
-  return (
-    <div className="no-print flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-dashed border-warn-border bg-surface px-4 py-3 text-sm shadow-[var(--shadow)]">
-      <span>
-        <strong className="text-warn">{t("Sample data is shown.", "Des données d'exemple sont affichées.")}</strong>{" "}
-        {t("Records marked “Sample” are illustrative, not your real measurements.", "Les éléments marqués « Exemple » sont illustratifs, pas vos vraies mesures.")}
-      </span>
-      <Button size="sm" variant="outline" onClick={() => clearSampleData()}>
-        {t("Remove sample data", "Retirer les exemples")}
-      </Button>
-    </div>
-  );
 }
 
 /**
@@ -201,15 +187,11 @@ export function AppShell({ children }: { children: ReactNode }) {
                     <WifiOff size={14} /> {t("Offline", "Hors ligne")}
                   </span>
                 )}
-                <PhaseBadge />
                 <Link href="/settings/" aria-label={t("Settings", "Réglages")} className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface shadow-[var(--shadow)]">
                   <Settings size={17} />
                 </Link>
               </div>
             </header>
-            <div className="mb-4 empty:hidden">
-              <SampleBanner />
-            </div>
             <div className="animate-in" key={path}>
               {children}
             </div>
@@ -270,11 +252,4 @@ export function AppShell({ children }: { children: ReactNode }) {
       )}
     </ToastProvider>
   );
-}
-
-/** Elo-style pill in the brand row: the current recovery phase (like "Semaine 1"). */
-function PhaseBadge() {
-  const { t } = usePrefs();
-  const [phase] = useKV("phase");
-  return <span className="flex h-9 items-center rounded-full border border-border bg-surface px-3.5 text-[0.85rem] font-semibold whitespace-nowrap shadow-[var(--shadow)]">{t("Phase", "Phase")} {phase.current}</span>;
 }

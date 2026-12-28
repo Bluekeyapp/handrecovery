@@ -129,11 +129,11 @@ describe("with a database", () => {
 
   it("3. an existing profile, or an old backup, is restored untouched and still counts as the left hand", async () => {
     const file = await exportBackup(false, db);
-    const kv = file.kv.map((r) => (r.key === "profile" ? { key: "profile", value: { displayName: "A", primaryInjury: "mine", surgeryDate: "2026-01-15" } } : r.key === "clearance" ? { key: "clearance", value: { ...DEFAULT_CLEARANCE, movementAuthorised: true } } : r.key === "meta" ? { key: "meta", value: { initialisedAt: "x", sampleLoaded: false, disclaimerAcceptedAt: "x", schema: 1 } } : r));
+    const kv = file.kv.map((r) => (r.key === "profile" ? { key: "profile", value: { displayName: "A", primaryInjury: "mine", surgeryDate: "2026-01-15" } } : r.key === "clearance" ? { key: "clearance", value: { ...DEFAULT_CLEARANCE, movementAuthorised: true } } : r.key === "meta" ? { key: "meta", value: { initialisedAt: "x", disclaimerAcceptedAt: "x", schema: 1 } } : r));
     await importBackup({ ...file, kv }, db);
     expect(await getKV("profile", db)).toMatchObject({ primaryInjury: "mine", surgeryDate: "2026-01-15", hand: "left" });
     expect((await getKV("clearance", db)).movementAuthorised).toBe(true);
-    expect(await getKV("meta", db)).toMatchObject({ profileConfirmed: false, disclaimerAcceptedAt: "x", lastBackupAt: file.exportedAt });
+    expect(await getKV("meta", db)).toMatchObject({ disclaimerAcceptedAt: "x", lastBackupAt: file.exportedAt });
   });
   it("3. replacing the profile keeps sessions and drops the borrowed permission", async () => {
     await setKV("clearance", { ...DEFAULT_CLEARANCE, movementAuthorised: true, resistanceApproved: true }, db);

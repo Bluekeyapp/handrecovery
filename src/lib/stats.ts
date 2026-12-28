@@ -67,13 +67,15 @@ export function avgTipToPalm(m: Measurement): number | null {
   return round1(mean([m.tipToPalm.index, m.tipToPalm.middle, m.tipToPalm.ring, m.tipToPalm.little]));
 }
 
-/** Whether the finger section was filled in; a wrist-only measurement says nothing about thumb reach. */
-export function fingersMeasured(m: Measurement): boolean {
-  return m.fist != null || Object.values(m.tipToPalm).some((v) => v != null) || Object.values(m.thumbOpposition).some(Boolean);
+/** Fingertips the thumb reaches, or null when that was not filled in: leaving it blank must not read as "reaches none". */
+export function thumbReachCount(m: Measurement): number | null {
+  const n = Object.values(m.thumbOpposition).filter(Boolean).length;
+  return n > 0 || m.thumbChecked ? n : null;
 }
 
-export function thumbReachCount(m: Measurement): number {
-  return Object.values(m.thumbOpposition).filter(Boolean).length;
+/** Whether any finger value was filled in. */
+export function fingersMeasured(m: Measurement): boolean {
+  return m.fist != null || Object.values(m.tipToPalm).some((v) => v != null) || thumbReachCount(m) != null;
 }
 
 export interface MetricDef {
@@ -93,7 +95,7 @@ export const METRICS: MetricDef[] = [
   { key: "ulnarDeviation", get: (m) => m.ulnarDeviation, unit: "°", higherIsBetter: true, label: { en: "Ulnar deviation", fr: "Inclinaison ulnaire" } },
   { key: "pronation", get: (m) => m.pronation, unit: "°", higherIsBetter: true, label: { en: "Pronation", fr: "Pronation" } },
   { key: "supination", get: (m) => m.supination, unit: "°", higherIsBetter: true, label: { en: "Supination", fr: "Supination" } },
-  { key: "thumbReach", get: (m) => (fingersMeasured(m) ? thumbReachCount(m) : null), unit: "/4", higherIsBetter: true, label: { en: "Fingertips reached by thumb", fr: "Doigts atteints par le pouce" } },
+  { key: "thumbReach", get: thumbReachCount, unit: "/4", higherIsBetter: true, label: { en: "Fingertips reached by thumb", fr: "Doigts atteints par le pouce" } },
 ];
 
 export interface MetricChange {

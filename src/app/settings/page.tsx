@@ -5,11 +5,10 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { Bell, CalendarPlus, Database, Download, Languages, Lock, Shield, Trash2, Upload, User } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { useKV } from "@/lib/hooks";
-import { clearSampleData, deleteAllData, getDB } from "@/lib/db";
+import { deleteAllData, getDB } from "@/lib/db";
 import { downloadBackup, importBackup, validateBackup, downloadText } from "@/lib/backup";
 import { buildICS, sessionReminders, showNotification } from "@/lib/reminders";
 import Link from "next/link";
-import { loadSampleData } from "@/lib/sample";
 import { formatDate, toISODate, todayISO } from "@/lib/dates";
 import type { Profile, Reminders } from "@/lib/types";
 import { Disclaimer } from "@/components/Disclaimer";
@@ -84,10 +83,6 @@ export default function SettingsPage() {
               <li>{t("Photos and videos are excluded from backups unless you include them.", "Les photos et vidéos sont exclues des sauvegardes sauf si vous les incluez.")}</li>
               <li>{t("Clearing your browser data or uninstalling the app deletes your data — make regular backups.", "Effacer les données du navigateur ou désinstaller l'application supprime vos données — faites des sauvegardes régulières.")}</li>
             </ul>
-          </Card>
-          <Card>
-            <CardTitle icon={<Download size={18} />}>{t("Install on your phone", "Installer sur votre téléphone")}</CardTitle>
-            <p className="text-sm">{t("iPhone/iPad: open in Safari → Share → “Add to Home Screen”. Android: Chrome menu → “Install app”. Desktop: install icon in the address bar. Once installed, the app works offline.", "iPhone/iPad : ouvrir dans Safari → Partager → « Sur l'écran d'accueil ». Android : menu Chrome → « Installer l'application ». Ordinateur : icône d'installation dans la barre d'adresse. Une fois installée, l'application fonctionne hors ligne.")}</p>
           </Card>
           <Disclaimer />
           <ScreenInfo />
@@ -205,7 +200,7 @@ function RemindersCard() {
           </div>
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <Switch checked={r.assessment.enabled} onChange={(v) => save({ assessment: { ...r.assessment, enabled: v } })} label={t("Progress assessment", "Bilan de progression")} description={t("every N days", "tous les N jours")} />
+              <Switch checked={r.assessment.enabled} onChange={(v) => save({ assessment: { ...r.assessment, enabled: v, since: todayISO() } })} label={t("Progress assessment", "Bilan de progression")} description={t("every N days", "tous les N jours")} />
             </div>
             <NumberInput className="w-24" min={7} max={90} value={r.assessment.everyDays} onChange={(v) => save({ assessment: { ...r.assessment, everyDays: v ?? 28 } })} aria-label={t("Days", "Jours")} />
           </div>
@@ -300,19 +295,6 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
           <p className="mt-2 text-xs text-muted">{t("CSV exports and the PDF report are in Recovery Reports.", "Les exports CSV et le rapport PDF sont dans Rapports.")}</p>
         </section>
         <section className="border-t border-border pt-4">
-          <div className="mb-1 text-sm font-semibold">{t("Sample data", "Données d'exemple")}</div>
-          {meta.sampleLoaded ? (
-            <Button variant="outline" onClick={async () => { await clearSampleData(); onToast(t("Sample data removed", "Exemples retirés")); }}>
-              {t("Remove sample data", "Retirer les exemples")}
-            </Button>
-          ) : (
-            <Button variant="outline" onClick={async () => { await loadSampleData(todayISO(), undefined, lang); onToast(t("Sample data loaded", "Exemples chargés")); }}>
-              {t("Load sample data", "Charger des exemples")}
-            </Button>
-          )}
-          <p className="mt-1 text-xs text-muted">{t("Sample records are always labelled and never mixed into reports without a warning.", "Les exemples sont toujours étiquetés et jamais mêlés aux rapports sans avertissement.")}</p>
-        </section>
-        <section className="border-t border-border pt-4">
           <div className="mb-1 flex items-center gap-1.5 text-sm font-semibold text-danger">
             <Lock size={14} /> {t("Delete all personal data", "Supprimer toutes les données personnelles")}
           </div>
@@ -351,6 +333,11 @@ function DataCard({ onToast }: { onToast: (m: string) => void }) {
         }
       >
         <p className="text-sm">{t("Restoring replaces everything currently stored on this device with the backup's content. Consider downloading a backup of the current data first.", "La restauration remplace tout ce qui est stocké sur cet appareil par le contenu de la sauvegarde. Pensez à sauvegarder d'abord les données actuelles.")}</p>
+        <p className="mt-3 text-sm font-semibold">
+          {(importFile as { includesFiles?: boolean } | null)?.includesFiles
+            ? t("This backup contains photos and documents: they will replace the ones on this phone.", "Cette sauvegarde contient des photos et documents : ils remplaceront ceux de ce téléphone.")
+            : t("This backup has no photos or files: the ones on this phone will be kept.", "Cette sauvegarde ne contient ni photos ni fichiers : ceux de ce téléphone seront conservés.")}
+        </p>
       </Modal>
 
       <Modal

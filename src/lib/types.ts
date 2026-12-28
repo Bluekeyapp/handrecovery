@@ -9,7 +9,6 @@ export interface L {
 }
 
 export type ExerciseCategory = "finger" | "wrist" | "crps" | "strength";
-export type Phase = 1 | 2 | 3 | 4;
 
 export type IllustrationKind =
   | "tendon-glide"
@@ -72,8 +71,6 @@ export interface ExerciseDef {
   illustration: IllustrationKind;
   /** CRPS techniques: present as options to discuss with a CRPS‑experienced therapist */
   therapistDiscussion?: boolean;
-  /** phase in which the exercise is typically introduced */
-  phase: Phase;
   /** "reps" = counted repetitions, "timed" = minutes of practice */
   mode: "reps" | "timed";
   /** unit word for one repetition, e.g. sequence / round */
@@ -106,7 +103,6 @@ export interface Routine {
 
 export interface Clearance {
   movementAuthorised: boolean;
-  stretchingAuthorised: boolean;
   movementAuthorisedBy: string;
   /** null = unknown / not yet confirmed */
   fractureHealingConfirmed: boolean | null;
@@ -123,18 +119,6 @@ export interface Clearance {
   maxLoadKg: number | null;
   restrictions: string;
   updatedAt: string;
-}
-
-export interface PhaseChange {
-  phase: Phase;
-  date: string;
-  changedBy: "user" | "clinician";
-  reason: string;
-}
-
-export interface PhaseState {
-  current: Phase;
-  history: PhaseChange[];
 }
 
 /** The hand being rehabilitated. */
@@ -174,9 +158,11 @@ export interface SymptomLog {
   tendonSigns?: boolean;
   /** fever, spreading redness/heat, or a leaking or reopening scar */
   infectionSigns?: boolean;
+  /** Day the person said they had spoken to a clinician about that sign. Until then its warning stays. */
+  tendonHandledOn?: string;
+  infectionHandledOn?: string;
   tolerance: "good" | "ok" | "poor" | null;
   comments: string;
-  sample?: boolean;
   updatedAt?: string;
 }
 
@@ -195,6 +181,8 @@ export interface Measurement {
   /** fingertip-to-distal-palmar-crease distance, cm (null = not measured) */
   tipToPalm: FingerSet<number | null>;
   thumbOpposition: FingerSet<boolean>;
+  /** true once thumb reach was really checked, so that "reaches none" differs from "not filled in" */
+  thumbChecked?: boolean;
   /** 0 = moves freely … 3 = very limited */
   individualFingerMovement: Level | null;
   fingerStiffness: Level | null;
@@ -207,7 +195,6 @@ export interface Measurement {
   measuredBy: "self" | "clinician";
   method: "goniometer" | "estimate" | "photo";
   notes: string;
-  sample?: boolean;
 }
 
 export interface SessionItemLog {
@@ -234,7 +221,6 @@ export interface SessionLog {
   stoppedEarly: boolean;
   stopReason: string;
   notes: string;
-  sample?: boolean;
 }
 
 export interface Equipment {
@@ -256,7 +242,6 @@ export interface StrengthLog {
   reps: number;
   painAfter: number | null;
   notes: string;
-  sample?: boolean;
 }
 
 export type DocCategory =
@@ -334,7 +319,7 @@ export interface Reminders {
   evening?: ReminderSlot;
   weeklyMeasurement: ReminderSlot & { weekday: number };
   appointments: { enabled: boolean; hoursBefore: number };
-  assessment: { enabled: boolean; everyDays: number; time: string };
+  assessment: { enabled: boolean; everyDays: number; time: string; /** day it was turned on or last shown */ since?: string };
 }
 
 export interface Alert {

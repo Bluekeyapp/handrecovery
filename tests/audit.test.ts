@@ -1,9 +1,6 @@
-import "fake-indexeddb/auto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { evaluateAlerts } from "@/lib/alerts";
 import { addDays } from "@/lib/dates";
-import { HandRecoveryDB, upsertSymptom } from "@/lib/db";
-import { loadSampleData } from "@/lib/sample";
 import { compareMeasurements, periodStats } from "@/lib/stats";
 import { buildICS } from "@/lib/reminders";
 import { DEFAULT_REMINDERS, DEFAULT_ROUTINE } from "@/lib/defaults";
@@ -39,21 +36,9 @@ describe("alert gaps found in the audit", () => {
   it("months-old entries do not count as recent high pain", () => {
     expect(ids([log("2026-08-01", { painAfter: 7 }), log("2026-08-02", { painAfter: 7 }), log(T, { painBefore: 6, painAfter: 6 })])).not.toContain("pain-elevated");
   });
-  it("sample entries never influence alerts once real data exists", () => {
-    expect(ids([...week({ sample: true, numbness: true }), log(T, { numbness: true })])).toContain("neuro");
-  });
 });
 
 describe("data integrity", () => {
-  let db: HandRecoveryDB;
-  beforeEach(() => { db = new HandRecoveryDB(`audit-${Math.random()}`); });
-  it("a real entry on a sample day does not inherit invented values", async () => {
-    await loadSampleData("2026-12-21", db);
-    const d = (await db.symptoms.toArray())[0].date;
-    await upsertSymptom(d, { painBefore: 7 }, db);
-    const rec = await db.symptoms.where("date").equals(d).first();
-    expect(rec).toMatchObject({ painBefore: 7, painAfter: null, swelling: null, fingerStiffness: null });
-  });
   it("rejects a backup with no tables", () => {
     expect(validateBackup({ format: "handrecovery-backup", version: 1, kv: [], tables: null })).toBe(false);
   });

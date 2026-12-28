@@ -8,7 +8,7 @@ import { getExercise } from "@/lib/exercises";
 import { deleteSession, updateSession } from "@/lib/sessions";
 import { formatDate } from "@/lib/dates";
 import type { SessionItemLog, SessionLog } from "@/lib/types";
-import { Badge, btnClass, Button, Card, cn, Empty, Field, Modal, NumberInput, PageHeader, PainScale, SampleBadge, Segmented, Textarea, useToast } from "@/components/ui";
+import { Badge, btnClass, Button, Card, cn, Empty, Field, Modal, NumberInput, PageHeader, PainScale, Segmented, Textarea, useToast } from "@/components/ui";
 
 const wasDone = (i: SessionItemLog) => !i.skipped && (i.repsDone > 0 || (i.minutesDone ?? 0) > 0);
 
@@ -61,9 +61,8 @@ export default function HistoryPage() {
               <p className="tabular mt-2 text-sm">
                 {s.items.filter(wasDone).length}/{s.items.length} {t("exercises", "exercices")} · {t("pain", "douleur")} {s.painBefore ?? "—"} → {s.painAfter ?? "—"}
               </p>
-              {(s.reducedLoad || s.stoppedEarly || s.sample) && (
+              {(s.reducedLoad || s.stoppedEarly) && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {s.sample && <SampleBadge />}
                   {s.reducedLoad && <Badge tone="info">{t("Lighter", "Allégée")}</Badge>}
                   {s.stoppedEarly && <Badge tone="warn">{t("Stopped early", "Arrêtée avant la fin")}</Badge>}
                 </div>

@@ -45,30 +45,32 @@ function painRise(day: SymptomLog, sessions: SessionLog[]): number {
 }
 
 /**
- * Evaluate alerts against the most recent log (within the last 3 days of `today`).
+ * Evaluate alerts against the most recent log (within the last 3 days of `today`; tendon and infection signs have no limit).
  * `logs` may be in any order. `sessions` give each session's own pain before and after:
  * the daily entry merges the whole day, so it cannot tell which session raised the pain.
  */
-export function evaluateAlerts(logs: SymptomLog[], today: string, allSessions: SessionLog[] = []): Alert[] {
-  // Once anything real has been recorded, sample entries must never influence (or hide) an alert.
-  const real = logs.filter((s) => !s.sample);
-  const sorted = [...(real.length ? real : logs)].sort((a, b) => a.date.localeCompare(b.date));
-  const sessions = allSessions.filter((s) => (real.length ? !s.sample : true));
+export function evaluateAlerts(logs: SymptomLog[], today: string, sessions: SessionLog[] = []): Alert[] {
+  const sorted = [...logs].sort((a, b) => a.date.localeCompare(b.date));
   const latest = sorted[sorted.length - 1];
-  if (!latest || latest.date < addDays(today, -3)) return [];
+  if (!latest) return [];
+  // --- Urgent: possible tendon problem or infection around the plate.
+  // These never expire: they stay until the person says they have spoken to a clinician.
+  const open: Alert[] = [];
+  const tendonDay = sorted.findLast((s) => s.tendonSigns && !s.tendonHandledOn)?.date;
+  if (tendonDay) open.push({ id: "tendon", level: "urgent", title: l("Possible tendon warning sign recorded", "Signe d'alerte possible d'un tendon enregistré"), body: TENDON, date: tendonDay });
+  const infectionDay = sorted.findLast((s) => s.infectionSigns && !s.infectionHandledOn)?.date;
+  if (infectionDay) open.push({ id: "infection", level: "urgent", title: l("Possible sign of infection recorded", "Signe possible d'infection enregistré"), body: INFECTION, date: infectionDay });
+  if (latest.date < addDays(today, -3)) return open;
   const prior = sorted.filter((s) => s.date < latest.date && s.date >= addDays(latest.date, -14));
   const prior7 = prior.filter((s) => s.date >= addDays(latest.date, -7));
-  const alerts: Alert[] = [];
+  const alerts: Alert[] = [...open];
   const push = (id: string, level: Alert["level"], title: L, body: L, date = latest.date) => alerts.push({ id, level, title, body, date });
 
-  // --- Urgent: possible tendon problem or infection around the plate. 
   // Warning signs stay visible for 3 days: saving a session creates a new, blank daily entry,
   // which must not silence a sign recorded the day before.
   const recent = sorted.filter((s) => s.date >= addDays(latest.date, -2));
   /** Most recent of the last 3 days on which something was recorded. */
   const dayOf = (test: (s: SymptomLog) => boolean) => [...recent].reverse().find(test)?.date;
-  if (recent.some((s) => s.tendonSigns)) push("tendon", "urgent", l("Possible tendon warning sign recorded", "Signe d'alerte possible d'un tendon enregistré"), TENDON, dayOf((s) => !!s.tendonSigns));
-  if (recent.some((s) => s.infectionSigns)) push("infection", "urgent", l("Possible sign of infection recorded", "Signe possible d'infection enregistré"), INFECTION, dayOf((s) => !!s.infectionSigns));
 
   const baseline = prior7.filter((s) => s.date < addDays(latest.date, -2));
   // --- Urgent: new neurological symptoms
@@ -109,7 +111,9 @@ export function evaluateAlerts(logs: SymptomLog[], today: string, allSessions: S
   }
 
   // --- Caution: pain flare after exercise
-  const jump = painRise(latest, sessions.filter((s) => s.date === latest.date));
+  // Taken from the last day with pain noted after exercise: a morning entry must not clear it, only a calmer session does.
+  const exercised = [...recent].reverse().find((s) => s.painAfter != null || sessions.some((x) => x.date === s.date && x.painAfter != null));
+  const jump = exercised ? painRise(exercised, sessions.filter((s) => s.date === exercised.date)) : 0;
   if (jump >= 3) {
     push(
       "pain-jump",
@@ -119,6 +123,7 @@ export function evaluateAlerts(logs: SymptomLog[], today: string, allSessions: S
         `La douleur a augmenté de ${jump} points pendant l'exercice`,
       ),
       REDUCE,
+      exercised!.date,
     );
   }
   // --- Caution: pain remains elevated after exercise (3 of the last 5 logs ≥ 6)

@@ -50,17 +50,15 @@ const REF_THUMB = { sets: 1, reps: 3, holdSec: 3, restSec: 30, label: l("3 round
 const REF_WRIST = { sets: 1, reps: 3, holdSec: 5, restSec: 30, label: l("3–5 repetitions", "3 à 5 répétitions") };
 const REF_FOREARM = { sets: 1, reps: 5, holdSec: 5, restSec: 30, label: l("5 repetitions", "5 répétitions") };
 
-const finger = (e: Omit<ExerciseDef, "category" | "requiresResistance" | "phase" | "mode">): ExerciseDef => ({
+const finger = (e: Omit<ExerciseDef, "category" | "requiresResistance" | "mode">): ExerciseDef => ({
   category: "finger",
   requiresResistance: false,
-  phase: 1,
   mode: "reps",
   ...e,
 });
-const wrist = (e: Omit<ExerciseDef, "category" | "requiresResistance" | "phase" | "mode">): ExerciseDef => ({
+const wrist = (e: Omit<ExerciseDef, "category" | "requiresResistance" | "mode">): ExerciseDef => ({
   category: "wrist",
   requiresResistance: false,
-  phase: 1,
   mode: "reps",
   ...e,
 });
@@ -70,10 +68,9 @@ const crps = (e: Omit<ExerciseDef, "category" | "requiresResistance" | "therapis
   therapistDiscussion: true,
   ...e,
 });
-const strength = (e: Omit<ExerciseDef, "category" | "requiresResistance" | "phase" | "mode">): ExerciseDef => ({
+const strength = (e: Omit<ExerciseDef, "category" | "requiresResistance" | "mode">): ExerciseDef => ({
   category: "strength",
   requiresResistance: true,
-  phase: 3,
   mode: "reps",
   ...e,
 });
@@ -409,7 +406,6 @@ const CRPS: ExerciseDef[] = [
     stop: STOP_STANDARD,
     reference: { sets: 1, reps: 1, holdSec: 0, restSec: 0, label: l("1–2 minutes, if agreed with your therapist", "1 à 2 minutes, si convenu avec votre thérapeute") },
     illustration: "desensitisation",
-    phase: 1,
     mode: "timed",
   }),
   crps({
@@ -430,7 +426,6 @@ const CRPS: ExerciseDef[] = [
     stop: STOP_STANDARD,
     reference: { sets: 1, reps: 1, holdSec: 0, restSec: 0, label: l("A few minutes, if agreed with your therapist", "Quelques minutes, si convenu avec votre thérapeute") },
     illustration: "texture",
-    phase: 1,
     mode: "timed",
   }),
   crps({
@@ -455,7 +450,6 @@ const CRPS: ExerciseDef[] = [
     stop: STOP_STANDARD,
     reference: { sets: 1, reps: 1, holdSec: 0, restSec: 0, label: l("A few minutes, if agreed with your therapist", "Quelques minutes, si convenu avec votre thérapeute") },
     illustration: "motor-imagery",
-    phase: 1,
     mode: "timed",
   }),
   crps({
@@ -476,7 +470,6 @@ const CRPS: ExerciseDef[] = [
     stop: l("Stop if the task becomes distressing or increases pain.", "Arrêtez si l'exercice devient éprouvant ou augmente la douleur."),
     reference: { sets: 1, reps: 1, holdSec: 0, restSec: 0, label: l("20 images, if agreed with your therapist", "20 images, si convenu avec votre thérapeute") },
     illustration: "laterality",
-    phase: 1,
     mode: "timed",
   }),
   crps({
@@ -501,7 +494,6 @@ const CRPS: ExerciseDef[] = [
     stop: STOP_STANDARD,
     reference: { sets: 1, reps: 1, holdSec: 0, restSec: 0, label: l("A few minutes, if agreed with your therapist", "Quelques minutes, si convenu avec votre thérapeute") },
     illustration: "mirror",
-    phase: 1,
     mode: "timed",
   }),
   crps({
@@ -522,7 +514,6 @@ const CRPS: ExerciseDef[] = [
     stop: STOP_STANDARD,
     reference: { sets: 1, reps: 1, holdSec: 0, restSec: 0, label: l("A few minutes, if agreed with your therapist", "Quelques minutes, si convenu avec votre thérapeute") },
     illustration: "functional",
-    phase: 2,
     mode: "timed",
   }),
 ];

@@ -27,8 +27,3 @@ export function useAlerts() {
   const sessions = useSessions();
   return useMemo(() => (symptoms && sessions ? evaluateAlerts(symptoms, todayISO(), sessions) : []), [symptoms, sessions]);
 }
-
-export function useHasSample(): boolean {
-  const meta = useKV("meta")[0];
-  return meta.sampleLoaded;
-}

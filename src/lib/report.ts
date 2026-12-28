@@ -1,20 +1,18 @@
 // Builds a factual rehabilitation report from recorded data. Observations describe what was
 // recorded and never interpret causes or make a diagnosis.
 
-import type { Clearance, Measurement, PhaseState, Profile, Question, Routine, SessionLog, StrengthLog, SymptomLog } from "./types";
+import type { Clearance, Measurement, Profile, Question, Routine, SessionLog, StrengthLog, SymptomLog } from "./types";
 import { addDays, daysBetween } from "./dates";
-import { compareMeasurements, discomfortByExercise, fingersMeasured, periodStats, type MetricChange, type PeriodStats } from "./stats";
+import { compareMeasurements, discomfortByExercise, periodStats, thumbReachCount, type MetricChange, type PeriodStats } from "./stats";
 import { getExercise } from "./exercises";
-import { PHASES, fractureStatus } from "./safety";
+import { fractureStatus } from "./safety";
 
 export interface ReportInput {
   from: string;
   to: string;
-  includeSample: boolean;
   lang: "en" | "fr";
   profile: Profile;
   clearance: Clearance;
-  phase: PhaseState;
   routine: Routine;
   symptoms: SymptomLog[];
   sessions: SessionLog[];
@@ -25,7 +23,6 @@ export interface ReportInput {
 
 export interface Report {
   input: ReportInput;
-  containsSample: boolean;
   current: PeriodStats;
   previous: PeriodStats;
   mobilityInPeriod: MetricChange[];
@@ -40,19 +37,22 @@ export interface Report {
   strengthInPeriod: StrengthLog[];
 }
 
+/** Stored codes as words. */
+export function toleranceLabel(v: SymptomLog["tolerance"], lang: "en" | "fr"): string {
+  if (v == null) return "–";
+  return { good: { en: "good", fr: "bonne" }, ok: { en: "acceptable", fr: "acceptable" }, poor: { en: "poor", fr: "mauvaise" } }[v][lang];
+}
+const STOP: Record<string, { en: string; fr: string }> = { pain: { en: "pain", fr: "douleur" }, swelling: { en: "swelling", fr: "gonflement" }, fatigue: { en: "fatigue", fr: "fatigue" }, other: { en: "other", fr: "autre" } };
+export const stopReasonLabel = (v: string, lang: "en" | "fr") => STOP[v]?.[lang] ?? v;
+
 export function fistLabel(f: Measurement["fist"], lang: "en" | "fr"): string {
   if (f == null) return "—";
   return { full: { en: "full", fr: "complet" }, partial: { en: "partial", fr: "partiel" }, unable: { en: "not possible", fr: "impossible" } }[f][lang];
 }
 
 export function buildReport(input: ReportInput): Report {
-  const { from, to, includeSample, lang } = input;
+  const { from, to, lang, symptoms, sessions, measurements, strength } = input;
   const T = (en: string, fr: string) => (lang === "fr" ? fr : en);
-  const keep = <X extends { sample?: boolean }>(x: X) => includeSample || !x.sample;
-  const symptoms = input.symptoms.filter(keep);
-  const sessions = input.sessions.filter(keep);
-  const measurements = input.measurements.filter(keep);
-  const strength = input.strength.filter(keep);
 
   const len = daysBetween(from, to) + 1;
   const pFrom = addDays(from, -len);
@@ -121,13 +121,18 @@ export function buildReport(input: ReportInput): Report {
   if (redFlagDays.length) obs.push(T(`Changes flagged for medical attention were recorded on ${redFlagDays.length} day(s) — see below.`, `Des changements à signaler au médecin ont été notés ${redFlagDays.length} jour(s) — voir ci-dessous.`));
 
   const functional: string[] = [];
-  const ms = [...measurements.filter((m) => m.date <= to && fingersMeasured(m))].sort((a, b) => a.date.localeCompare(b.date));
-  if (ms.length >= 2) {
-    const a = ms[0];
-    const z = ms[ms.length - 1];
-    if (a.fist !== z.fist && z.fist) functional.push(T(`Fist: ${fistLabel(a.fist, "en")} → ${fistLabel(z.fist, "en")}.`, `Poing : ${fistLabel(a.fist, "fr")} → ${fistLabel(z.fist, "fr")}.`));
-    const reachA = Object.values(a.thumbOpposition).filter(Boolean).length;
-    const reachZ = Object.values(z.thumbOpposition).filter(Boolean).length;
+  // Each compared only between measurements where it was filled in.
+  const ms = measurements.filter((m) => m.date <= to).sort((a, b) => a.date.localeCompare(b.date));
+  const fists = ms.filter((m) => m.fist != null);
+  const reach = ms.map(thumbReachCount).filter((n) => n != null);
+  if (fists.length >= 2) {
+    const a = fists[0];
+    const z = fists[fists.length - 1];
+    if (a.fist !== z.fist) functional.push(T(`Fist: ${fistLabel(a.fist, "en")} → ${fistLabel(z.fist, "en")}.`, `Poing : ${fistLabel(a.fist, "fr")} → ${fistLabel(z.fist, "fr")}.`));
+  }
+  if (reach.length >= 2) {
+    const reachA = reach[0];
+    const reachZ = reach[reach.length - 1];
     if (reachA !== reachZ) functional.push(T(`Thumb reaches ${reachZ}/4 fingertips (was ${reachA}/4).`, `Le pouce atteint ${reachZ}/4 doigts (contre ${reachA}/4).`));
   }
   const tolGood = symptomsInPeriod.filter((s) => s.tolerance === "good").length;
@@ -135,7 +140,6 @@ export function buildReport(input: ReportInput): Report {
 
   return {
     input,
-    containsSample: includeSample && [input.symptoms, input.sessions, input.measurements].some((l) => l.some((x) => x.sample && x.date >= pFrom && x.date <= to)),
     current,
     previous,
     mobilityInPeriod,
@@ -151,13 +155,11 @@ export function buildReport(input: ReportInput): Report {
   };
 }
 
-export function clearanceSummary(c: Clearance, phase: PhaseState, lang: "en" | "fr"): string[] {
+export function clearanceSummary(c: Clearance, lang: "en" | "fr"): string[] {
   const T = (en: string, fr: string) => (lang === "fr" ? fr : en);
   const fs = fractureStatus(c);
-  const ph = PHASES.find((p) => p.phase === phase.current)!;
   return [
-    `${T("Recovery phase", "Phase de récupération")}: ${phase.current} – ${ph.name[lang]}`,
-    `${T("Movement & stretching", "Mouvement et étirements")}: ${c.movementAuthorised ? T("authorised", "autorisés") : T("not recorded", "non enregistré")}${c.movementAuthorisedBy ? ` (${c.movementAuthorisedBy})` : ""}`,
+    `${T("Gentle movement", "Mouvement doux")}: ${c.movementAuthorised ? T("authorised", "autorisé") : T("not recorded", "non enregistré")}${c.movementAuthorisedBy ? ` (${c.movementAuthorisedBy})` : ""}`,
     `${T("Fracture healing", "Consolidation")}: ${fs === "confirmed" ? T("confirmed", "confirmée") + (c.fractureHealingConfirmedBy ? ` (${c.fractureHealingConfirmedBy}${c.fractureHealingDate ? ", " + c.fractureHealingDate : ""})` : "") : fs === "unknown" ? T("UNKNOWN – confirmation needed", "INCONNUE – à confirmer") : T("not yet healed", "non consolidée")}`,
     `${T("Latest X-ray", "Dernière radio")}: ${c.latestXrayDate || T("not recorded", "non renseignée")}${c.latestXrayNotes ? ` – ${c.latestXrayNotes}` : ""}`,
     `${T("Resistance training", "Renforcement")}: ${c.resistanceApproved ? T("approved", "autorisé") + (c.resistanceApprovedBy ? ` (${c.resistanceApprovedBy}${c.resistanceApprovedDate ? ", " + c.resistanceApprovedDate : ""})` : "") : T("NOT approved", "NON autorisé")}`,

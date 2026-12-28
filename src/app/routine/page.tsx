@@ -11,7 +11,6 @@ import { exerciseLock } from "@/lib/safety";
 import { hasFlare } from "@/lib/alerts";
 import { defaultRoutineItem } from "@/lib/defaults";
 import type { DoseSource, Routine, RoutineItem } from "@/lib/types";
-import { Disclaimer } from "@/components/Disclaimer";
 import { AlertsPanel } from "@/components/shared";
 import { Badge, btnClass, Button, Card, CardTitle, cn, Field, Input, Modal, NumberInput, PageHeader, Select, Switch, useToast } from "@/components/ui";
 
@@ -203,7 +202,6 @@ export default function RoutinePage() {
           <p className="mt-3 text-xs text-muted">{t("Tap an exercise to edit its dose. Use the arrows to change the order.", "Touchez un exercice pour modifier son dosage. Utilisez les flèches pour changer l'ordre.")}</p>
         </Card>
       </div>
-      <Disclaimer kind="exercises" className="mt-5" />
 
       <Modal open={picker} onClose={() => setPicker(false)} title={t("Add an exercise", "Ajouter un exercice")}>
         <ul className="space-y-1.5">

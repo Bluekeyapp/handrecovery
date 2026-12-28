@@ -3,7 +3,7 @@ import { ShieldAlert, Info } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { Notice } from "./ui";
 
-export type DisclaimerKind = "general" | "exercises" | "crps" | "strength" | "symptoms" | "measurements" | "reports";
+export type DisclaimerKind = "general" | "exercises" | "crps" | "strength" | "symptoms" | "measurements";
 
 const TEXT: Record<DisclaimerKind, { en: string; fr: string }> = {
   general: {
@@ -29,10 +29,6 @@ const TEXT: Record<DisclaimerKind, { en: string; fr: string }> = {
   measurements: {
     en: "Self-measurements are estimates. Measurements from ordinary smartphone photos are not medically accurate. Clinician goniometer readings are the reference.",
     fr: "Les auto-mesures sont des estimations. Les mesures prises sur des photos de smartphone ne sont pas médicalement précises. Les mesures au goniomètre par un clinicien font référence.",
-  },
-  reports: {
-    en: "Reports summarise what you recorded. They contain no diagnosis and should be interpreted by your clinicians.",
-    fr: "Les rapports résument vos saisies. Ils ne contiennent aucun diagnostic et doivent être interprétés par vos soignants.",
   },
 };
 

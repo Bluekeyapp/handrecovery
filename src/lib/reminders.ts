@@ -51,6 +51,7 @@ export function computeDueReminders(
   const today = todayISO();
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const due: DueReminder[] = [];
+  const appts: DueReminder[] = [];
   const inWindow = (time: string) => nowMin >= minutesOf(time) && nowMin - minutesOf(time) <= WINDOW_MIN;
   const routineDay = routine.days.includes(now.getDay());
 
@@ -67,13 +68,13 @@ export function computeDueReminders(
 
   const wm = r.weeklyMeasurement;
   if (wm.enabled && now.getDay() === wm.weekday && inWindow(wm.time)) {
-    const recent = measurements.some((m) => !m.sample && m.date > addDays(today, -6));
+    const recent = measurements.some((m) => m.date > addDays(today, -6));
     if (!recent) due.push({ key: `${today}:weekly`, title: t("Weekly measurements", "Mesures hebdomadaires"), body: t("Record your finger and wrist mobility.", "Notez la mobilité de vos doigts et de votre poignet.") });
   }
 
   if (r.assessment.enabled && inWindow(r.assessment.time)) {
-    const last = [...measurements].filter((m) => !m.sample).sort((a, b) => b.date.localeCompare(a.date))[0];
-    if (!last || last.date <= addDays(today, -r.assessment.everyDays)) {
+    // Counted from the last assessment, not the last measurement: weekly measurements would postpone it for ever.
+    if (!r.assessment.since || r.assessment.since <= addDays(today, -r.assessment.everyDays)) {
       due.push({ key: `${today}:assessment`, title: t("Progress assessment", "Bilan de progression"), body: t("Time for a fuller check of your progress — consider reviewing it with your therapist.", "C'est le moment de faire un point complet — pensez à le revoir avec votre thérapeute.") });
     }
   }
@@ -86,11 +87,12 @@ export function computeDueReminders(
       at.setHours(h || 0, m || 0);
       const hoursUntil = (at.getTime() - now.getTime()) / 3600000;
       if (hoursUntil > 0 && hoursUntil <= r.appointments.hoursBefore) {
-        due.push({ key: `appt:${a.id}:${a.date}`, title: t("Upcoming appointment", "Rendez-vous à venir"), body: `${a.kind || ""} ${a.clinician || ""} — ${a.date} ${a.time || ""}`.trim() });
+        appts.push({ key: `appt:${a.id}:${a.date}`, title: t("Upcoming appointment", "Rendez-vous à venir"), body: `${a.kind || ""} ${a.clinician || ""} — ${a.date} ${a.time || ""}`.trim() });
       }
     }
   }
-  return due;
+  // An appointment matters most: only one notification is shown at a time.
+  return [...appts, ...due];
 }
 
 export function filterUnfired(due: DueReminder[]): DueReminder[] {

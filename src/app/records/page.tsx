@@ -10,7 +10,6 @@ import { formatDate, todayISO } from "@/lib/dates";
 import { downloadBlob } from "@/lib/backup";
 import type { Appointment, Clearance, DocCategory, MedicalDocument, Question } from "@/lib/types";
 import { ClearanceStatus } from "@/components/shared";
-import { Disclaimer } from "@/components/Disclaimer";
 import { Badge, Button, Card, CardTitle, cn, Empty, Field, Input, Modal, Notice, NumberInput, PageHeader, Segmented, Select, Switch, Tabs, Textarea, useToast } from "@/components/ui";
 
 type Tab = "clearance" | "documents" | "questions" | "appointments";
@@ -92,8 +91,7 @@ function ClearanceEditor() {
       <div className="space-y-4">
         <Card>
           <CardTitle>{t("Movement", "Mouvement")}</CardTitle>
-          <Switch checked={c.movementAuthorised} onChange={(v) => set("movementAuthorised", v)} label={t("Active movement authorised", "Mouvement actif autorisé")} />
-          <Switch checked={c.stretchingAuthorised} onChange={(v) => set("stretchingAuthorised", v)} label={t("Gentle stretching authorised", "Étirements doux autorisés")} />
+          <Switch checked={c.movementAuthorised} onChange={(v) => set("movementAuthorised", v)} label={t("Gentle movement authorised", "Mouvement doux autorisé")} />
           <Field label={t("Authorised by", "Autorisé par")} className="mt-2">
             <Input value={c.movementAuthorisedBy} onChange={(e) => set("movementAuthorisedBy", e.target.value)} />
           </Field>
@@ -152,7 +150,7 @@ function ClearanceEditor() {
           </div>
         </Card>
         <Card>
-          <Field label={t("Restrictions imposed by your surgeon or physiotherapist", "Restrictions imposées par votre chirurgien ou kinésithérapeute")} hint={t("Shown on the dashboard and on every exercise card.", "Affichées sur le tableau de bord et sur chaque fiche d'exercice.")}>
+          <Field label={t("Restrictions imposed by your surgeon or physiotherapist", "Restrictions imposées par votre chirurgien ou kinésithérapeute")} hint={t("Shown on the home screen and on every exercise card.", "Affichées sur l'accueil et sur chaque fiche d'exercice.")}>
             <Textarea value={c.restrictions} onChange={(e) => set("restrictions", e.target.value)} placeholder={t("e.g. No lifting over 1 kg, no weight-bearing on the hand", "ex. Pas de port de plus de 1 kg, pas d'appui sur la main")} />
           </Field>
         </Card>
@@ -383,7 +381,6 @@ function Questions() {
           </Button>
         </div>
       </Card>
-      <Disclaimer />
     </div>
   );
 }

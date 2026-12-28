@@ -19,7 +19,7 @@ export function BackupReminder() {
     const db = getDB();
     const lists = await Promise.all([db.sessions.toArray(), db.symptoms.toArray(), db.measurements.toArray(), db.strength.toArray()]);
     const files = (await db.documents.filter((d) => !!d.blob).count()) + (await db.media.count());
-    return { days: lists.flatMap((l) => (l as { date: string; sample?: boolean }[]).filter((x) => !x.sample).map((x) => x.date)), files };
+    return { days: lists.flatMap((l) => (l as { date: string }[]).map((x) => x.date)), files };
   }, []);
   const today = todayISO();
   if (!loaded || !own || !backupDue(meta, own.days, today)) return null;

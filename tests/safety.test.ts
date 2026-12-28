@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { exerciseLock, dumbbellStatus, canLogStrength, checkPhaseChange, resistanceCleared, progressionNote, reducedDose } from "@/lib/safety";
+import { exerciseLock, dumbbellStatus, canLogStrength, resistanceCleared, progressionNote, reducedDose } from "@/lib/safety";
 import { DEFAULT_CLEARANCE } from "@/lib/defaults";
 import { EXERCISES, getExercise } from "@/lib/exercises";
 import type { Clearance, Equipment } from "@/lib/types";
@@ -61,18 +61,6 @@ describe("unlocking requires explicit clearance, never elapsed time", () => {
   });
   it("strength logging is refused under the initial clearance", () => {
     expect(canLogStrength(getExercise("str-wrist-flexion")!, 1, base).ok).toBe(false);
-  });
-});
-
-describe("phases", () => {
-  it("blocks phase 3 and 4 without resistance clearance", () => {
-    expect(checkPhaseChange(3, 1, base, []).allowed).toBe(false);
-    expect(checkPhaseChange(4, 2, base, []).allowed).toBe(false);
-    expect(checkPhaseChange(2, 1, base, []).allowed).toBe(true);
-  });
-  it("adds a caution when progressing during active symptom alerts", () => {
-    const r = checkPhaseChange(2, 1, base, [{ id: "x", level: "caution", title: { en: "", fr: "" }, body: { en: "", fr: "" }, date: "" }]);
-    expect(r.cautions.length).toBeGreaterThan(1);
   });
 });
 

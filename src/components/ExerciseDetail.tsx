@@ -83,9 +83,6 @@ export function ExerciseDetail({ ex, onClose }: { ex: ExerciseDef | null; onClos
           <div className="mt-3 flex flex-wrap gap-1.5">
             <Badge tone="accent">{tl(CATEGORY_LABEL[ex.category])}</Badge>
             <Badge>{difficultyLabel(ex.difficulty, t)}</Badge>
-            <Badge>
-              {t("Phase", "Phase")} {ex.phase}
-            </Badge>
             {ex.therapistDiscussion && <Badge tone="info">{t("Discuss with therapist", "À discuter avec le thérapeute")}</Badge>}
           </div>
           <dl className="mt-4 space-y-2.5 text-sm">

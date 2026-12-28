@@ -1,4 +1,4 @@
-import type { Clearance, L, PhaseState, Profile, Question, Reminders, Routine, RoutineItem } from "./types";
+import type { Clearance, L, Profile, Question, Reminders, Routine, RoutineItem } from "./types";
 import { DEFAULT_ROUTINE_IDS, getExercise } from "./exercises";
 
 /** A new person starts with an empty profile: nothing about anyone's injury is assumed. */
@@ -19,7 +19,6 @@ export const DEFAULT_PROFILE: Profile = {
 /** Nothing is authorised until the person records what their own clinician said. */
 export const DEFAULT_CLEARANCE: Clearance = {
   movementAuthorised: false,
-  stretchingAuthorised: false,
   movementAuthorisedBy: "",
   fractureHealingConfirmed: null,
   fractureHealingConfirmedBy: "",
@@ -56,11 +55,6 @@ export const DEFAULT_ROUTINE: Routine = {
   days: [0, 1, 2, 3, 4, 5, 6],
   items: DEFAULT_ROUTINE_IDS.map((id) => defaultRoutineItem(id)),
   updatedAt: "",
-};
-
-export const DEFAULT_PHASE: PhaseState = {
-  current: 1,
-  history: [{ phase: 1, date: "", changedBy: "user", reason: "Initial setup — gentle unweighted mobility" }],
 };
 
 export const DEFAULT_REMINDERS: Reminders = {

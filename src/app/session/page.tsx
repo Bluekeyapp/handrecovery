@@ -7,9 +7,10 @@ import { useAlerts, useKV, useSessions } from "@/lib/hooks";
 import { getExercise } from "@/lib/exercises";
 import { exerciseLock, reducedDose } from "@/lib/safety";
 import { hasFlare } from "@/lib/alerts";
-import { clearActive, readActive, saveSession as storeSession, writeActive, type ActiveSession } from "@/lib/sessions";
+import { clearActive, closestSlot, readActive, saveSession as storeSession, writeActive, type ActiveSession } from "@/lib/sessions";
 import { formatDate, todayISO } from "@/lib/dates";
 import { exerciseSeconds } from "@/lib/pace";
+import { closeSound, playCue, setSound, soundOn, unlockSound } from "@/lib/cues";
 import { EMPTY, driveOf, reducer, stepsOf, type PlanItem, type S } from "@/lib/player";
 import { HandIllustration } from "@/components/HandIllustration";
 import { CountdownRing } from "@/components/CountdownRing";
@@ -61,7 +62,7 @@ export default function SessionPage() {
   const [s, dispatch] = useReducer(reducer, EMPTY);
 
   const reduceLoad = reduce ?? flare;
-  const effSlot = slot ?? (routine.sessionTimes.slice(0, routine.sessionsPerDay).findIndex((_, i) => !doneSlots.includes(i)) ?? -1);
+  const effSlot = slot ?? closestSlot(routine.sessionTimes.slice(0, routine.sessionsPerDay), doneSlots, startedAt.current ? new Date(startedAt.current) : new Date());
 
   const plan: PlanItem[] = useMemo(
     () =>
@@ -98,14 +99,41 @@ export default function SessionPage() {
   useEffect(() => {
     if (stage !== "run") return;
     let lock: { release: () => Promise<void> } | null = null;
-    (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock
-      ?.request("screen")
-      .then((l) => (lock = l))
-      .catch(() => {});
+    let over = false;
+    // The phone drops this whenever the app is left, so ask again on every return.
+    const ask = () => {
+      if (document.visibilityState !== "visible") return;
+      (navigator as unknown as { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } }).wakeLock
+        ?.request("screen")
+        .then((l) => {
+          if (over) l.release().catch(() => {});
+          else lock = l;
+        })
+        .catch(() => {});
+    };
+    ask();
+    document.addEventListener("visibilitychange", ask);
     return () => {
+      over = true;
+      document.removeEventListener("visibilitychange", ask);
       lock?.release().catch(() => {});
     };
   }, [stage]);
+
+  // One sound per step. The tap that starts or resumes also wakes the phone's sound.
+  const [sound, setSoundOn] = useState(true);
+  useEffect(() => setSoundOn(soundOn()), []);
+  const wakeSound = () => {
+    if (sound) unlockSound();
+  };
+  const cueNow = stage !== "run" || s.paused ? null : s.phase === "step" ? stepsOf(s)[s.seg].kind : s.phase === "exdone" ? "done" : null;
+  useEffect(() => {
+    if (sound && cueNow) playCue(cueNow);
+  }, [sound, cueNow, s.idx, s.setNo, s.rep, s.seg]);
+  useEffect(() => {
+    if (stage !== "run") closeSound();
+  }, [stage]);
+  useEffect(() => closeSound, []);
 
   // Keep the unfinished session on the device, so a closed app or an empty battery loses nothing.
   const store = useCallback(() => {
@@ -150,16 +178,30 @@ export default function SessionPage() {
     setSessionDate(today);
     setReduce(reduceLoad); // an alert appearing later must not relabel a session already under way
     startedAt.current = new Date().toISOString();
+    wakeSound();
     dispatch({ type: "init", plan, slow: readSlow() });
     setStage("run");
   };
   const next = () => {
-    if (s.idx + 1 >= s.plan.length) setStage("post");
+    if (s.idx + 1 >= s.plan.length) {
+      endedAt.current = new Date().toISOString();
+      setStage("post");
+    }
     else dispatch({ type: "next" });
   };
   const stop = () => {
+    endedAt.current = new Date().toISOString();
+    if (["prep", "step", "rest", "timed"].includes(s.phase)) dispatch({ type: "pause", v: true });
     setStoppedEarly(true);
     setStage("post");
+  };
+  /** Stop was pressed by mistake. The exercise waits, paused, exactly where it was. */
+  const unstop = () => {
+    awayMs.current += Math.max(0, Date.now() - new Date(endedAt.current).getTime());
+    endedAt.current = "";
+    setStoppedEarly(false);
+    setStopReason("");
+    setStage("run");
   };
   const saving = useRef(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -378,9 +420,20 @@ export default function SessionPage() {
                   )}
                 </div>
               )}
+              <Switch
+                checked={sound}
+                onChange={(v) => {
+                  setSoundOn(v);
+                  setSound(v);
+                  if (v) unlockSound();
+                  else closeSound();
+                }}
+                label={t("Sounds", "Sons")}
+                description={t("One per step. Pauses your music.", "Un par étape. Met la musique en pause.")}
+              />
               {/* Always within thumb reach, above the home indicator */}
               <div className="sticky bottom-[calc(var(--safe-bottom)+8px)] z-10">
-                <Button size="lg" className="w-full" onClick={() => dispatch({ type: "begin" })}>
+                <Button size="lg" className="w-full" onClick={() => { wakeSound(); dispatch({ type: "begin" }); }}>
                   <Play size={20} /> {t("Start", "Démarrer")} · {it.mode === "timed" ? `${it.minutes} min` : `${it.sets}×${it.reps}`}
                 </Button>
               </div>
@@ -405,7 +458,7 @@ export default function SessionPage() {
                     </div>
                   </div>
                   <div className="flex w-full max-w-sm gap-2">
-                    <Button variant="outline" size="lg" className="flex-1" onClick={() => dispatch({ type: "pause", v: !s.paused })}>
+                    <Button variant="outline" size="lg" className="flex-1" onClick={() => { wakeSound(); dispatch({ type: "pause", v: !s.paused }); }}>
                       {s.paused ? <Play size={19} /> : <Pause size={19} />} {s.paused ? t("Resume", "Reprendre") : t("Pause", "Pause")}
                     </Button>
                     <Button variant="primary" size="lg" className="flex-1" onClick={() => dispatch({ type: "skipRest" })}>
@@ -451,7 +504,7 @@ export default function SessionPage() {
                 </div>
               )}
               <div className="mt-3 grid grid-cols-[1fr_1.4fr_1fr] gap-2">
-                <Button variant="outline" size="lg" className="px-3" onClick={() => dispatch({ type: "pause", v: !s.paused })}>
+                <Button variant="outline" size="lg" className="px-3" onClick={() => { wakeSound(); dispatch({ type: "pause", v: !s.paused }); }}>
                   {s.paused ? <Play size={19} /> : <Pause size={19} />}
                   {s.paused ? t("Resume", "Reprendre") : t("Pause", "Pause")}
                 </Button>
@@ -481,6 +534,11 @@ export default function SessionPage() {
     return (
       <div className="space-y-4">
         <h1 className="text-[1.9rem] leading-tight font-bold">{stoppedEarly ? t("Session stopped", "Séance arrêtée") : t("Session complete", "Séance terminée")}</h1>
+        {stoppedEarly && sessionDate === today && !urgent && (
+          <Button variant="outline" size="lg" className="w-full" onClick={unstop}>
+            <RotateCcw size={18} /> {t("Stopped by mistake? Go back", "Arrêtée par erreur ? Reprendre")}
+          </Button>
+        )}
         <Card>
           <div className="grid grid-cols-3 gap-3 text-center">
             <div>

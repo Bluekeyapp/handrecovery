@@ -8,7 +8,6 @@ import { getDB } from "@/lib/db";
 import { addDays, formatDate, todayISO } from "@/lib/dates";
 import { buildReport } from "@/lib/report";
 import { downloadText, measurementsCSV, sessionsCSV, strengthCSV, symptomsCSV } from "@/lib/backup";
-import { Disclaimer } from "@/components/Disclaimer";
 import { Badge, Button, Card, CardTitle, Field, Input, Notice, PageHeader, Segmented, Stat, Switch, useToast } from "@/components/ui";
 
 type Preset = "week" | "month" | "custom";
@@ -18,9 +17,7 @@ export default function ReportsPage() {
   const toast = useToast();
   const [profile] = useKV("profile");
   const [clearance] = useKV("clearance");
-  const [phase] = useKV("phase");
   const [routine] = useKV("routine");
-  const [meta] = useKV("meta");
   const symptoms = useSymptoms() ?? [];
   const sessions = useSessions() ?? [];
   const measurements = useMeasurements() ?? [];
@@ -30,9 +27,6 @@ export default function ReportsPage() {
   const [preset, setPreset] = useState<Preset>("week");
   const [from, setFrom] = useState(addDays(today, -6));
   const [to, setTo] = useState(today);
-  const hasReal = symptoms.some((s) => !s.sample) || sessions.some((s) => !s.sample) || measurements.some((m) => !m.sample);
-  const [includeSample, setIncludeSample] = useState(false);
-  useEffect(() => setIncludeSample(meta.sampleLoaded && !hasReal), [meta.sampleLoaded, hasReal]);
 
   useEffect(() => {
     if (preset === "week") {
@@ -45,8 +39,8 @@ export default function ReportsPage() {
   }, [preset, today]);
 
   const report = useMemo(
-    () => buildReport({ from, to, includeSample, lang, profile, clearance, phase, routine, symptoms, sessions, measurements, strength, questions }),
-    [from, to, includeSample, lang, profile, clearance, phase, routine, symptoms, sessions, measurements, strength, questions],
+    () => buildReport({ from, to, lang, profile, clearance, routine, symptoms, sessions, measurements, strength, questions }),
+    [from, to, lang, profile, clearance, routine, symptoms, sessions, measurements, strength, questions],
   );
   const c = report.current;
   const p = report.previous;
@@ -57,7 +51,6 @@ export default function ReportsPage() {
     doc.save(`HandRecovery-report-${from}_${to}.pdf`);
     toast(t("PDF downloaded", "PDF téléchargé"));
   };
-  const keep = <X extends { sample?: boolean }>(x: X) => includeSample || !x.sample;
 
   return (
     <div>
@@ -85,18 +78,8 @@ export default function ReportsPage() {
               </Field>
             </>
           )}
-          {meta.sampleLoaded && (
-            <div className="min-w-60">
-              <Switch checked={includeSample} onChange={setIncludeSample} label={t("Include sample data", "Inclure les exemples")} description={t("Marked as sample in the PDF", "Signalé comme exemple dans le PDF")} />
-            </div>
-          )}
         </div>
       </Card>
-      {report.containsSample && (
-        <Notice tone="warn" className="mb-5">
-          {t("This report includes sample data. It will be clearly marked “sample — not real measurements”.", "Ce rapport inclut des données d'exemple. Elles seront clairement marquées « exemple — pas de vraies mesures ».")}
-        </Notice>
-      )}
 
       <div className="grid grid-cols-2 gap-3">
         <Card className="p-4">
@@ -181,21 +164,20 @@ export default function ReportsPage() {
         <CardTitle icon={<FileSpreadsheet size={18} />}>{t("Export raw data (CSV)", "Exporter les données brutes (CSV)")}</CardTitle>
         <p className="mb-3 text-sm text-muted">{t("Complete history (all dates). Opens in Excel, Numbers or Google Sheets.", "Historique complet (toutes dates). S'ouvre dans Excel, Numbers ou Google Sheets.")}</p>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => downloadText("handrecovery-symptoms.csv", symptomsCSV(symptoms.filter(keep)), "text/csv")}>
+          <Button variant="outline" onClick={() => downloadText("handrecovery-symptoms.csv", symptomsCSV(symptoms), "text/csv")}>
             {t("Symptoms", "Symptômes")}
           </Button>
-          <Button variant="outline" onClick={() => downloadText("handrecovery-measurements.csv", measurementsCSV(measurements.filter(keep)), "text/csv")}>
+          <Button variant="outline" onClick={() => downloadText("handrecovery-measurements.csv", measurementsCSV(measurements), "text/csv")}>
             {t("Measurements", "Mesures")}
           </Button>
-          <Button variant="outline" onClick={() => downloadText("handrecovery-sessions.csv", sessionsCSV(sessions.filter(keep)), "text/csv")}>
+          <Button variant="outline" onClick={() => downloadText("handrecovery-sessions.csv", sessionsCSV(sessions), "text/csv")}>
             {t("Exercise sessions", "Séances")}
           </Button>
-          <Button variant="outline" onClick={() => downloadText("handrecovery-strength.csv", strengthCSV(strength.filter(keep)), "text/csv")}>
+          <Button variant="outline" onClick={() => downloadText("handrecovery-strength.csv", strengthCSV(strength), "text/csv")}>
             {t("Strength", "Renforcement")}
           </Button>
         </div>
       </Card>
-      <Disclaimer kind="reports" className="mt-5" />
     </div>
   );
 }

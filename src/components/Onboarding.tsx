@@ -5,15 +5,12 @@ import { LogoMark } from "./Logo";
 import { usePrefs } from "@/lib/prefs";
 import { startProfile } from "@/lib/db";
 import { importBackup, validateBackup } from "@/lib/backup";
-import { loadSampleData } from "@/lib/sample";
-import { todayISO } from "@/lib/dates";
 import { Button, Segmented } from "./ui";
 import { answers, EMPTY_DRAFT, SetupQuestions, type Draft } from "./ProfileSetup";
 
 export function Onboarding() {
   const { t, lang, setLang } = usePrefs();
   const [ack, setAck] = useState(false);
-  const [mode, setMode] = useState<"empty" | "sample">("empty");
   const [busy, setBusy] = useState(false);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
   const [restoreErr, setRestoreErr] = useState("");
@@ -24,7 +21,6 @@ export function Onboarding() {
     if (!setup) return;
     setBusy(true);
     await startProfile(setup, lang);
-    if (mode === "sample") await loadSampleData(todayISO(), undefined, lang);
   };
   // For someone who already used the app on another phone, or has just installed it again.
   const restore = async (f: File) => {
@@ -97,23 +93,6 @@ export function Onboarding() {
           <SetupQuestions value={draft} onChange={setDraft} />
           <p className="mt-3 text-xs text-muted">{t("You can add your injury, dates and diagnosis later in Settings.", "Vous pourrez ajouter votre blessure, vos dates et votre diagnostic plus tard dans Réglages.")}</p>
         </section>
-
-        <fieldset className="mt-6">
-          <legend className="mb-3 text-[1.2rem] font-bold">{t("How would you like to start?", "Comment souhaitez-vous commencer ?")}</legend>
-          <div className="grid grid-cols-1 gap-2.5">
-            {(
-              [
-                ["empty", t("Start with my own data", "Commencer avec mes données"), t("Empty logs, ready for your real entries.", "Journaux vides, prêts pour vos vraies saisies.")],
-                ["sample", t("Explore with sample data", "Explorer avec des exemples"), t("5 weeks of illustrative data, clearly marked “Sample”. Remove it any time.", "5 semaines de données illustratives, marquées « Exemple ». Supprimables à tout moment.")],
-              ] as const
-            ).map(([v, title, desc]) => (
-              <button key={v} type="button" onClick={() => setMode(v)} aria-pressed={mode === v} className={`card press p-4 text-left ${mode === v ? "!border-accent bg-accent-soft" : ""}`}>
-                <div className="font-bold">{title}</div>
-                <div className="mt-0.5 text-xs text-muted">{desc}</div>
-              </button>
-            ))}
-          </div>
-        </fieldset>
 
         <label className="mt-5 flex cursor-pointer items-start gap-3 text-sm">
           <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[var(--accent)]" />

@@ -1,7 +1,6 @@
 import "fake-indexeddb/auto";
 import { describe, it, expect, beforeEach } from "vitest";
-import { HandRecoveryDB, ensureInitialised, getKV, setKV, upsertSymptom, clearSampleData, startProfile } from "@/lib/db";
-import { loadSampleData } from "@/lib/sample";
+import { HandRecoveryDB, ensureInitialised, getKV, setKV, upsertSymptom, startProfile } from "@/lib/db";
 import { exportBackup, importBackup, symptomsCSV } from "@/lib/backup";
 
 let db: HandRecoveryDB;
@@ -44,24 +43,6 @@ describe("persistence", () => {
     expect(all.length).toBe(1);
     expect(all[0].painBefore).toBe(4);
     expect(all[0].painAfter).toBe(5);
-  });
-  it("sample data is flagged and can be cleared without touching real data", async () => {
-    await upsertSymptom("2030-01-01", { painBefore: 2 }, db);
-    await loadSampleData("2026-12-21", db);
-    expect((await db.symptoms.toArray()).filter((s) => s.sample).length).toBeGreaterThan(20);
-    expect((await db.measurements.toArray()).every((m) => m.sample)).toBe(true);
-    await clearSampleData(db);
-    expect(await db.symptoms.count()).toBe(1);
-    expect(await db.measurements.count()).toBe(0);
-    expect(await db.sessions.count()).toBe(0);
-    expect((await getKV("meta", db)).sampleLoaded).toBe(false);
-  });
-  it("a real entry on a sample day becomes a real record", async () => {
-    await loadSampleData("2026-12-21", db);
-    const d = (await db.symptoms.toArray())[0].date;
-    await upsertSymptom(d, { painBefore: 7 }, db);
-    const rec = await db.symptoms.where("date").equals(d).first();
-    expect(rec?.sample).toBeUndefined();
   });
   it("JSON backup round-trips, including files", async () => {
     await upsertSymptom("2026-12-02", { painBefore: 3, comments: "hello, \"quoted\"" }, db);

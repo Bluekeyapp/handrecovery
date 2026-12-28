@@ -6,11 +6,11 @@ import { usePrefs } from "@/lib/prefs";
 import { useMeasurements } from "@/lib/hooks";
 import { getDB } from "@/lib/db";
 import { formatDate, todayISO } from "@/lib/dates";
-import { avgTipToPalm, compareMeasurements, fingersMeasured } from "@/lib/stats";
+import { avgTipToPalm, compareMeasurements, fingersMeasured, thumbReachCount } from "@/lib/stats";
 import type { Level, MediaItem, Measurement, Side } from "@/lib/types";
 import { Disclaimer } from "@/components/Disclaimer";
 import { TrendChart } from "@/components/charts";
-import { Badge, Button, Card, CardTitle, cn, Empty, Field, Input, LevelPicker, Modal, NumberInput, PageHeader, SampleBadge, Segmented, Tabs, Textarea, useToast } from "@/components/ui";
+import { Badge, Button, Card, CardTitle, cn, Empty, Field, Input, LevelPicker, Modal, NumberInput, PageHeader, Segmented, Tabs, Textarea, useToast } from "@/components/ui";
 
 const FINGERS = ["index", "middle", "ring", "little"] as const;
 
@@ -50,10 +50,7 @@ export default function MobilityPage() {
   const series = sorted.map((m) => ({ date: m.date, tip: avgTipToPalm(m), flex: m.wristFlexion, ext: m.wristExtension, rad: m.radialDeviation, uln: m.ulnarDeviation, pro: m.pronation, sup: m.supination }));
 
   const save = async (m: Measurement) => {
-    const rec = { ...m };
-    delete rec.sample;
-    if (m.id) await getDB().measurements.put(rec);
-    else await getDB().measurements.add(rec);
+    await getDB().measurements.put(m);
     setEditing(null);
     toast(t("Measurement saved", "Mesure enregistrée"));
   };
@@ -161,7 +158,6 @@ export default function MobilityPage() {
             <Card key={m.id} className="p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold">{formatDate(m.date, lang)}</span>
-                {m.sample && <SampleBadge />}
                 <Badge tone={m.measuredBy === "clinician" ? "ok" : "neutral"}>{m.measuredBy === "clinician" ? t("by clinician", "par clinicien") : t("self-measured", "auto-mesure")}</Badge>
                 <Badge>{m.method === "goniometer" ? t("goniometer", "goniomètre") : m.method === "photo" ? t("from photo (approx.)", "sur photo (approx.)") : t("estimate", "estimation")}</Badge>
                 <div className="ml-auto flex gap-1">
@@ -181,7 +177,7 @@ export default function MobilityPage() {
                   <span className="text-muted">{t("Tip–palm", "Pulpe–paume")}:</span> {FINGERS.map((f) => m.tipToPalm[f] ?? "–").join(" / ")} cm
                 </div>
                 <div>
-                  <span className="text-muted">{t("Thumb reach", "Opposition")}:</span> {fingersMeasured(m) ? `${FINGERS.filter((f) => m.thumbOpposition[f]).length}/4` : "—"}
+                  <span className="text-muted">{t("Thumb reach", "Opposition")}:</span> {thumbReachCount(m) != null ? `${thumbReachCount(m)}/4` : "—"}
                 </div>
                 <div>
                   <span className="text-muted">{t("Flex/Ext", "Flex/Ext")}:</span> {m.wristFlexion ?? "–"}° / {m.wristExtension ?? "–"}°
@@ -264,11 +260,18 @@ function MeasurementForm({ m, onChange, fingerName }: { m: Measurement; onChange
         <div className="mt-3 text-sm font-medium">{t("Thumb can touch the fingertip of…", "Le pouce peut toucher le bout de…")}</div>
         <div className="mt-2 flex flex-wrap gap-2">
           {FINGERS.map((f) => (
-            <button key={f} type="button" aria-pressed={m.thumbOpposition[f]} onClick={() => set("thumbOpposition", { ...m.thumbOpposition, [f]: !m.thumbOpposition[f] })} className={cn("h-10 rounded-[var(--radius-sm)] border px-4 text-sm font-medium", m.thumbOpposition[f] ? "border-accent bg-accent-soft text-accent" : "border-border")}>
+            <button key={f} type="button" aria-pressed={m.thumbOpposition[f]} onClick={() => {
+              const thumbOpposition = { ...m.thumbOpposition, [f]: !m.thumbOpposition[f] };
+              onChange({ ...m, thumbOpposition, thumbChecked: Object.values(thumbOpposition).some(Boolean) || undefined });
+            }} className={cn("h-10 rounded-[var(--radius-sm)] border px-4 text-sm font-medium", m.thumbOpposition[f] ? "border-accent bg-accent-soft text-accent" : "border-border")}>
               {fingerName(f)}
             </button>
           ))}
+          <button type="button" aria-pressed={thumbReachCount(m) === 0} onClick={() => onChange({ ...m, thumbOpposition: { index: false, middle: false, ring: false, little: false }, thumbChecked: thumbReachCount(m) === 0 ? undefined : true })} className={cn("h-10 rounded-[var(--radius-sm)] border px-4 text-sm font-medium", thumbReachCount(m) === 0 ? "border-accent bg-accent-soft text-accent" : "border-border")}>
+            {t("None", "Aucun")}
+          </button>
         </div>
+        <p className="mt-1.5 text-xs text-muted">{t("Leave blank if you did not check.", "Laissez vide si vous n'avez pas vérifié.")}</p>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <Field label={t("Individual finger movement limitation", "Limitation du mouvement individuel des doigts")}>
             <LevelPicker value={m.individualFingerMovement} onChange={(v) => set("individualFingerMovement", v as Level | null)} />

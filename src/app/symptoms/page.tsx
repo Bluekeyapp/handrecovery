@@ -11,7 +11,7 @@ import type { Level, SymptomLog } from "@/lib/types";
 import { AlertsPanel } from "@/components/shared";
 import { Disclaimer } from "@/components/Disclaimer";
 import { BarsChart, TrendChart } from "@/components/charts";
-import { Button, Card, CardTitle, Field, Input, LevelPicker, levelLabel, Modal, PageHeader, PainScale, SampleBadge, Segmented, Switch, Tabs, Textarea, useToast } from "@/components/ui";
+import { Button, Card, CardTitle, Field, Input, LevelPicker, levelLabel, Modal, PageHeader, PainScale, Segmented, Switch, Tabs, Textarea, useToast } from "@/components/ui";
 
 const EMPTY = (date: string): SymptomLog => ({
   date,
@@ -52,7 +52,7 @@ export default function SymptomsPage() {
   const set = <K extends keyof SymptomLog>(k: K, v: SymptomLog[K]) => setForm((f) => ({ ...f, [k]: v }));
   const save = async () => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { id, sample, ...rest } = form;
+    const { id, ...rest } = form;
     await upsertSymptom(date, rest);
     toast(t("Symptoms saved", "Symptômes enregistrés"));
   };
@@ -94,7 +94,6 @@ export default function SymptomsPage() {
                 <Field label={t("Date", "Date")}>
                   <Input type="date" value={date} max={today} onChange={(e) => e.target.value && e.target.value <= today && setDate(e.target.value)} className="w-48" />
                 </Field>
-                {form.sample && <SampleBadge />}
               </div>
             </Card>
             <Card>
@@ -135,8 +134,8 @@ export default function SymptomsPage() {
                 <Switch checked={form.temperatureChange} onChange={(v) => set("temperatureChange", v)} label={t("Hand temperature change", "Changement de température de la main")} description={t("noticeably warmer or colder than the other hand", "nettement plus chaude ou plus froide que l'autre main")} />
                 <Switch checked={form.numbness} onChange={(v) => set("numbness", v)} label={t("New numbness or tingling", "Nouvel engourdissement ou fourmillement")} />
                 <Switch checked={form.weakness} onChange={(v) => set("weakness", v)} label={t("New weakness", "Nouvelle faiblesse")} />
-                <Switch checked={!!form.tendonSigns} onChange={(v) => set("tendonSigns", v)} label={t("New thumb or finger problem", "Nouveau problème au pouce ou à un doigt")} description={t("new pain or crackling when it moves, or it suddenly will not bend or straighten", "nouvelle douleur ou craquements quand il bouge, ou il ne peut soudainement plus se plier ou se tendre")} />
-                <Switch checked={!!form.infectionSigns} onChange={(v) => set("infectionSigns", v)} label={t("Possible sign of infection", "Signe possible d'infection")} description={t("fever, spreading redness or heat, or a scar that leaks or reopens", "fièvre, rougeur ou chaleur qui s'étend, ou cicatrice qui coule ou se rouvre")} />
+                <Switch checked={!!form.tendonSigns} onChange={(v) => setForm((f) => ({ ...f, tendonSigns: v, tendonHandledOn: undefined }))} label={t("New thumb or finger problem", "Nouveau problème au pouce ou à un doigt")} description={t("new pain or crackling when it moves, or it suddenly will not bend or straighten", "nouvelle douleur ou craquements quand il bouge, ou il ne peut soudainement plus se plier ou se tendre")} />
+                <Switch checked={!!form.infectionSigns} onChange={(v) => setForm((f) => ({ ...f, infectionSigns: v, infectionHandledOn: undefined }))} label={t("Possible sign of infection", "Signe possible d'infection")} description={t("fever, spreading redness or heat, or a scar that leaks or reopens", "fièvre, rougeur ou chaleur qui s'étend, ou cicatrice qui coule ou se rouvre")} />
               </div>
               {form.tendonSigns && <div className="mt-3 rounded-[var(--radius-sm)] bg-danger-soft p-3 text-sm">{tl(TENDON_ADVICE)}</div>}
               {form.infectionSigns && <div className="mt-3 rounded-[var(--radius-sm)] bg-danger-soft p-3 text-sm">{tl(INFECTION_ADVICE)}</div>}
@@ -233,8 +232,7 @@ export default function SymptomsPage() {
                     <td className="py-2 pr-2">
                       <button className="font-medium text-accent" onClick={() => { setDate(s.date); setTab("log"); }}>
                         {formatDate(s.date, lang)}
-                      </button>{" "}
-                      {s.sample && <SampleBadge />}
+                      </button>
                     </td>
                     <td className="px-2">{s.painBefore ?? "—"}</td>
                     <td className="px-2">{s.painAfter ?? "—"}</td>

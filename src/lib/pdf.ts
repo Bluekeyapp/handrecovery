@@ -3,8 +3,8 @@
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { Report } from "./report";
-import { clearanceSummary, fistLabel } from "./report";
-import { formatDate, listDays } from "./dates";
+import { clearanceSummary, fistLabel, stopReasonLabel, toleranceLabel } from "./report";
+import { formatDate, listDays, localTime, todayISO } from "./dates";
 import { getExercise } from "./exercises";
 
 const ACCENT: [number, number, number] = [23, 89, 58]; // dark green #17593A
@@ -23,7 +23,7 @@ function clean(s: string | null | undefined): string {
 }
 
 export function generateReportPDF(r: Report): jsPDF {
-  const { lang, from, to, profile, clearance, phase } = r.input;
+  const { lang, from, to, profile, clearance } = r.input;
   const T = (en: string, fr: string) => clean(lang === "fr" ? fr : en);
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const W = doc.internal.pageSize.getWidth();
@@ -86,13 +86,8 @@ export function generateReportPDF(r: Report): jsPDF {
   doc.setFont("helvetica", "normal").setFontSize(10).setTextColor(...MUTED);
   doc.text(clean(`${profile.displayName ? profile.displayName + " · " : ""}${profile.hand === "right" ? T("Right hand & wrist", "Main et poignet droits") : T("Left hand & wrist", "Main et poignet gauches")} · ${T("Period", "Période")}: ${formatDate(from, lang)} – ${formatDate(to, lang)}`), M, y);
   y += 5;
-  doc.text(clean(`${T("Generated", "Généré le")} ${formatDate(new Date().toISOString().slice(0, 10), lang)} ${T("with HandRecovery (patient self-tracking app)", "avec HandRecovery (application d'auto-suivi)")}`), M, y);
+  doc.text(clean(`${T("Generated", "Généré le")} ${formatDate(todayISO(), lang)} ${T("with HandRecovery (patient self-tracking app)", "avec HandRecovery (application d'auto-suivi)")}`), M, y);
   y += 6;
-  if (r.containsSample) {
-    doc.setFillColor(251, 240, 220).roundedRect(M, y, W - 2 * M, 10, 2, 2, "F");
-    doc.setFont("helvetica", "bold").setFontSize(10).setTextColor(154, 91, 0).text(T("CONTAINS SAMPLE DATA – NOT REAL PATIENT MEASUREMENTS", "CONTIENT DES DONNÉES D'EXEMPLE – PAS DE VRAIES MESURES"), M + 4, y + 6.5);
-    y += 14;
-  }
   para(T("This report summarises data recorded by the patient. It contains no diagnosis and is intended to support discussion with the clinical team.", "Ce rapport résume des données saisies par le patient. Il ne contient aucun diagnostic et vise à faciliter l'échange avec l'équipe soignante."), 8.5, MUTED);
 
   // ---------- Background
@@ -107,8 +102,8 @@ export function generateReportPDF(r: Report): jsPDF {
   ].filter(Boolean) as string[])
     bullet(s);
 
-  h2(T("Clearance, restrictions and phase", "Autorisations, restrictions et phase"));
-  clearanceSummary(clearance, phase, lang).forEach(bullet);
+  h2(T("Clearance and restrictions", "Autorisations et restrictions"));
+  clearanceSummary(clearance, lang).forEach(bullet);
 
   // ---------- Summary
   h2(T("Summary", "Synthèse"));
@@ -168,9 +163,10 @@ export function generateReportPDF(r: Report): jsPDF {
     doc.setFontSize(7).setTextColor(...MUTED);
     doc.text(clean(formatDate(from, lang, { day: "numeric", month: "short" })), x0, top + h + 4);
     doc.text(clean(formatDate(to, lang, { day: "numeric", month: "short" })), x0 + w, top + h + 4, { align: "right" });
-    doc.setFillColor(0, 137, 163).rect(x0 + w / 2 - 40, top + h + 2, 3, 2, "F");
+    // Same colours as the lines, or the two cannot be told apart.
+    doc.setFillColor(...series[0][1]).rect(x0 + w / 2 - 40, top + h + 2, 3, 2, "F");
     doc.text(T("Before exercise", "Avant exercice"), x0 + w / 2 - 36, top + h + 3.7);
-    doc.setFillColor(108, 95, 199).rect(x0 + w / 2 + 4, top + h + 2, 3, 2, "F");
+    doc.setFillColor(...series[1][1]).rect(x0 + w / 2 + 4, top + h + 2, 3, 2, "F");
     doc.text(T("After exercise", "Après exercice"), x0 + w / 2 + 8, top + h + 3.7);
     y = top + h + 9;
   }
@@ -201,7 +197,7 @@ export function generateReportPDF(r: Report): jsPDF {
   if (r.measurementsInPeriod.length) {
     table(
       [T("Date", "Date"), T("By / method", "Par / méthode"), T("Fist", "Poing"), T("Tip–palm I/M/R/L (cm)", "Pulpe–paume I/M/A/A (cm)"), "Flex/Ext", "Rad/Uln", "Pro/Sup"],
-      r.measurementsInPeriod.map((m) => [m.date + (m.sample ? " *" : ""), `${m.measuredBy === "clinician" ? T("clinician", "clinicien") : T("self", "moi")} / ${m.method === "goniometer" ? T("goniometer", "goniomètre") : m.method === "photo" ? "photo" : T("estimate", "estimation")}`, fistLabel(m.fist, r.input.lang), [m.tipToPalm.index, m.tipToPalm.middle, m.tipToPalm.ring, m.tipToPalm.little].map((v) => v ?? "–").join("/"), `${m.wristFlexion ?? "–"}/${m.wristExtension ?? "–"}`, `${m.radialDeviation ?? "–"}/${m.ulnarDeviation ?? "–"}`, `${m.pronation ?? "–"}/${m.supination ?? "–"}`]),
+      r.measurementsInPeriod.map((m) => [m.date, `${m.measuredBy === "clinician" ? T("clinician", "clinicien") : T("self", "moi")} / ${m.method === "goniometer" ? T("goniometer", "goniomètre") : m.method === "photo" ? "photo" : T("estimate", "estimation")}`, fistLabel(m.fist, r.input.lang), [m.tipToPalm.index, m.tipToPalm.middle, m.tipToPalm.ring, m.tipToPalm.little].map((v) => v ?? "–").join("/"), `${m.wristFlexion ?? "–"}/${m.wristExtension ?? "–"}`, `${m.radialDeviation ?? "–"}/${m.ulnarDeviation ?? "–"}`, `${m.pronation ?? "–"}/${m.supination ?? "–"}`]),
     );
   }
 
@@ -242,15 +238,15 @@ export function generateReportPDF(r: Report): jsPDF {
   table(
     [T("Date", "Date"), T("Before", "Avant"), T("After", "Après"), T("Morning", "Matin"), T("Swelling", "Gonfl."), T("Stiff. F/W", "Raid. D/P"), T("Touch", "Toucher"), T("Tolerance", "Tolérance"), T("Flags / comments", "Signes / commentaires")],
     r.symptomsInPeriod.map((s) => [
-      s.date + (s.sample ? " *" : ""),
+      s.date,
       s.painBefore,
       s.painAfter,
       s.painMorning,
       s.swelling,
       `${s.fingerStiffness ?? "–"}/${s.wristStiffness ?? "–"}`,
       s.touchSensitivity,
-      s.tolerance,
-      [s.colourChange && T("colour", "couleur"), s.temperatureChange && T("temp.", "temp."), s.numbness && T("numbness", "engourd."), s.weakness && T("weakness", "faiblesse"), s.comments].filter(Boolean).join("; "),
+      toleranceLabel(s.tolerance, lang),
+      [s.colourChange && T("colour", "couleur"), s.temperatureChange && T("temp.", "temp."), s.numbness && T("numbness", "engourd."), s.weakness && T("weakness", "faiblesse"), s.tendonSigns && T("tendon?", "tendon ?"), s.infectionSigns && T("infection?", "infection ?"), s.comments].filter(Boolean).join("; "),
     ]),
   );
   h2(T("Appendix B – Exercise history", "Annexe B – Historique des exercices"));
@@ -258,16 +254,15 @@ export function generateReportPDF(r: Report): jsPDF {
     [T("Date", "Date"), T("Start", "Début"), T("Exercise", "Exercice"), T("Done", "Fait"), T("Discomfort", "Gêne"), T("Notes", "Notes")],
     r.sessionsInPeriod.flatMap((s) =>
       s.items.map((i, k) => [
-        k === 0 ? s.date + (s.sample ? " *" : "") : "",
-        k === 0 ? s.startedAt.slice(11, 16) : "",
+        k === 0 ? s.date : "",
+        k === 0 ? localTime(s.startedAt) : "",
         getExercise(i.exerciseId)?.name[lang] ?? i.exerciseId,
         i.skipped ? T("skipped", "passé") : i.minutesDone != null ? `${i.minutesDone} min` : `${i.setsDone}×${Math.round(i.repsDone / Math.max(1, i.setsDone))} (${i.plannedSets}×${i.plannedReps})`,
         i.discomfort ? T("yes", "oui") : "",
-        k === 0 ? [s.reducedLoad && T("reduced load", "charge allégée"), s.stoppedEarly && `${T("stopped", "arrêtée")}${s.stopReason ? ": " + s.stopReason : ""}`, s.notes].filter(Boolean).join("; ") : "",
+        k === 0 ? [s.reducedLoad && T("reduced load", "charge allégée"), s.stoppedEarly && `${T("stopped", "arrêtée")}${s.stopReason ? ": " + stopReasonLabel(s.stopReason, lang) : ""}`, s.notes].filter(Boolean).join("; ") : "",
       ]),
     ),
   );
-  if (r.containsSample) para(T("* sample (illustrative) record", "* donnée d'exemple (illustrative)"), 8, MUTED);
 
   // ---------- Footer on every page
   const n = doc.getNumberOfPages();

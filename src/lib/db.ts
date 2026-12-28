@@ -10,7 +10,6 @@ import type {
   MediaItem,
   MedicalDocument,
   Measurement,
-  PhaseState,
   Profile,
   Question,
   Reminders,
@@ -20,9 +19,8 @@ import type {
   StrengthLog,
   SymptomLog,
 } from "./types";
-import { todayISO } from "./dates";
 import { getExercise } from "./exercises";
-import { DEFAULT_CLEARANCE, DEFAULT_PHASE, DEFAULT_PROFILE, DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultQuestions } from "./defaults";
+import { DEFAULT_CLEARANCE, DEFAULT_PROFILE, DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultQuestions } from "./defaults";
 
 export interface KVRow {
   key: string;
@@ -31,11 +29,8 @@ export interface KVRow {
 
 export interface Meta {
   initialisedAt: string;
-  sampleLoaded: boolean;
   disclaimerAcceptedAt: string;
   schema: number;
-  /** Set once the person has said the profile is theirs. Older versions filled it in for everyone. */
-  profileConfirmed: boolean;
   /** Last backup file made, and whether it held photos and documents. */
   lastBackupAt: string;
   lastBackupHadFiles: boolean;
@@ -46,7 +41,6 @@ export interface KVTypes {
   profile: Profile;
   clearance: Clearance;
   routine: Routine;
-  phase: PhaseState;
   reminders: Reminders;
   meta: Meta;
 }
@@ -55,9 +49,8 @@ export const KV_DEFAULTS: KVTypes = {
   profile: DEFAULT_PROFILE,
   clearance: DEFAULT_CLEARANCE,
   routine: DEFAULT_ROUTINE,
-  phase: DEFAULT_PHASE,
   reminders: DEFAULT_REMINDERS,
-  meta: { initialisedAt: "", sampleLoaded: false, disclaimerAcceptedAt: "", schema: 1, profileConfirmed: false, lastBackupAt: "", lastBackupHadFiles: false, backupSnoozedUntil: "" },
+  meta: { initialisedAt: "", disclaimerAcceptedAt: "", schema: 3, lastBackupAt: "", lastBackupHadFiles: false, backupSnoozedUntil: "" },
 };
 
 export class HandRecoveryDB extends Dexie {
@@ -127,10 +120,24 @@ export async function setKV<K extends keyof KVTypes>(key: K, value: KVTypes[K], 
   await db.kv.put({ key, value });
 }
 
-/** Holds went from 3 to 5 seconds (thumb: 2 to 3). Only doses nobody has changed are updated, once. */
+/** Brings data saved by an older version up to date, once. */
+async function migrate(db: HandRecoveryDB): Promise<void> {
+  const { schema = 1 } = ((await db.kv.get("meta"))?.value ?? {}) as Partial<Meta>;
+  if (schema < 2) await updateHolds(db);
+  if (schema < 3) await removeExamples(db);
+}
+
+/** Older versions could load made-up example entries, all marked `sample`. They no longer exist in the app. */
+async function removeExamples(db: HandRecoveryDB): Promise<void> {
+  await db.transaction("rw", [db.symptoms, db.measurements, db.sessions, db.strength, db.kv], async () => {
+    for (const t of [db.symptoms, db.measurements, db.sessions, db.strength] as Table[]) await t.filter((r) => r.sample === true).delete();
+    await setKV("meta", { ...(await getKV("meta", db)), schema: 3 }, db);
+  });
+}
+
+/** Holds went from 3 to 5 seconds (thumb: 2 to 3). Only doses nobody has changed are updated. */
 async function updateHolds(db: HandRecoveryDB): Promise<void> {
   const meta = await getKV("meta", db);
-  if (meta.schema >= 2) return;
   await db.transaction("rw", db.kv, async () => {
     const row = await db.kv.get("routine");
     if (row) {
@@ -149,14 +156,13 @@ async function updateHolds(db: HandRecoveryDB): Promise<void> {
 /** First-run initialisation: an empty profile with nothing authorised. Idempotent. */
 export async function ensureInitialised(lang: "en" | "fr", db = getDB()): Promise<void> {
   const meta = await db.kv.get("meta");
-  if (meta) return updateHolds(db);
+  if (meta) return migrate(db);
   await db.transaction("rw", [db.kv, db.questions], async () => {
     const now = new Date().toISOString();
     await db.kv.bulkPut([
       { key: "profile", value: DEFAULT_PROFILE },
       { key: "clearance", value: { ...DEFAULT_CLEARANCE, updatedAt: now } },
       { key: "routine", value: { ...DEFAULT_ROUTINE, updatedAt: now } },
-      { key: "phase", value: { ...DEFAULT_PHASE, history: DEFAULT_PHASE.history.map((h) => ({ ...h, date: todayISO() })) } },
       { key: "reminders", value: DEFAULT_REMINDERS },
       { key: "meta", value: { ...KV_DEFAULTS.meta, initialisedAt: now } },
     ]);
@@ -167,8 +173,7 @@ export async function ensureInitialised(lang: "en" | "fr", db = getDB()): Promis
 /** Upsert the symptom log for a date (one log per day), merging fields. */
 export async function upsertSymptom(date: string, patch: Partial<SymptomLog>, db = getDB()): Promise<number> {
   const existing = await db.symptoms.where("date").equals(date).first();
-  // A real entry on a sample day starts from blank: made-up sample values must not become real ones.
-  const base: SymptomLog = (existing?.sample && !patch.sample ? undefined : existing) ?? {
+  const base: SymptomLog = existing ?? {
     date,
     painBefore: null,
     painAfter: null,
@@ -194,16 +199,10 @@ export async function upsertSymptom(date: string, patch: Partial<SymptomLog>, db
   return db.symptoms.add(next);
 }
 
-export async function clearSampleData(db = getDB()): Promise<void> {
-  await db.transaction("rw", [db.symptoms, db.measurements, db.sessions, db.strength, db.kv], async () => {
-    for (const t of [db.symptoms, db.measurements, db.sessions, db.strength] as Table<{ sample?: boolean }, number>[]) {
-      const all = await t.toArray();
-      const ids = all.filter((r) => r.sample).map((r) => (r as { id?: number }).id!) as number[];
-      await t.bulkDelete(ids);
-    }
-    const meta = await getKV("meta", db);
-    await setKV("meta", { ...meta, sampleLoaded: false }, db);
-  });
+/** The person has spoken to a clinician about a tendon or infection sign: its warning can go. */
+export async function markHandled(sign: "tendon" | "infection", today: string, db = getDB()): Promise<void> {
+  const [flag, handled] = sign === "tendon" ? (["tendonSigns", "tendonHandledOn"] as const) : (["infectionSigns", "infectionHandledOn"] as const);
+  await db.symptoms.filter((s) => !!s[flag] && !s[handled]).modify({ [handled]: today });
 }
 
 /** Permanently delete every record and preference. */
@@ -237,12 +236,12 @@ export async function startProfile(a: SetupAnswers, lang: "en" | "fr", db = getD
     // First start only: a version opened earlier may have listed someone else's dumbbells.
     if (!meta.disclaimerAcceptedAt) await db.equipment.clear();
     await setKV("profile", { ...DEFAULT_PROFILE, hand: a.hand }, db);
-    await setKV("clearance", { ...DEFAULT_CLEARANCE, movementAuthorised: a.movementAuthorised, stretchingAuthorised: a.movementAuthorised, movementAuthorisedBy: a.movementAuthorised ? a.movementAuthorisedBy.trim() : "", updatedAt: now }, db);
+    await setKV("clearance", { ...DEFAULT_CLEARANCE, movementAuthorised: a.movementAuthorised, movementAuthorisedBy: a.movementAuthorised ? a.movementAuthorisedBy.trim() : "", updatedAt: now }, db);
     const qs = await db.questions.toArray();
     if (qs.every((q) => !q.answered && !q.answer) && (!meta.disclaimerAcceptedAt || !qs.length)) {
       await db.questions.clear();
       await db.questions.bulkAdd(defaultQuestions(lang));
     }
-    await setKV("meta", { ...meta, profileConfirmed: true, disclaimerAcceptedAt: meta.disclaimerAcceptedAt || now }, db);
+    await setKV("meta", { ...meta, disclaimerAcceptedAt: meta.disclaimerAcceptedAt || now }, db);
   });
 }

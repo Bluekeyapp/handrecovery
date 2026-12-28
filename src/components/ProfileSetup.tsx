@@ -1,14 +1,10 @@
 "use client";
-// The questions a new person answers before anything is unlocked, and the check shown to people
-// whose profile was filled in by an older version.
+// The questions answered before anything is unlocked.
 
-import { useState } from "react";
-import { UserRoundCheck } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
-import { useKV } from "@/lib/hooks";
-import { startProfile, type SetupAnswers } from "@/lib/db";
+import type { SetupAnswers } from "@/lib/db";
 import type { Side } from "@/lib/types";
-import { Button, Card, CardTitle, Field, Input, Modal, Segmented } from "./ui";
+import { Field, Input, Segmented } from "./ui";
 
 export interface Draft {
   hand: Side | null;
@@ -35,7 +31,7 @@ export function SetupQuestions({ value: d, onChange }: { value: Draft; onChange:
           ]}
         />
       </Field>
-      <Field label={t("Has a doctor or physiotherapist allowed you to do gentle movement and stretching with this hand?", "Un médecin ou un kiné vous a-t-il autorisé à bouger et étirer doucement cette main ?")}>
+      <Field label={t("Has a doctor or physiotherapist allowed you to do gentle movement with this hand?", "Un médecin ou un kiné vous a-t-il autorisé à bouger doucement cette main ?")}>
         <Segmented
           value={d.allowed}
           onChange={(allowed) => onChange({ ...d, allowed })}
@@ -60,49 +56,5 @@ export function SetupQuestions({ value: d, onChange }: { value: Draft; onChange:
         </p>
       )}
     </div>
-  );
-}
-
-/** Shown once to people who started with an older version, where the profile was already filled in. */
-export function ProfileCheck() {
-  const { t, lang } = usePrefs();
-  const [meta, setMeta, loaded] = useKV("meta");
-  const [profile] = useKV("profile");
-  const [asking, setAsking] = useState(false);
-  const [d, setD] = useState<Draft>(EMPTY_DRAFT);
-  if (!loaded || !meta.disclaimerAcceptedAt || meta.profileConfirmed) return null;
-  const a = answers(d);
-  return (
-    <Card>
-      <CardTitle icon={<UserRoundCheck size={18} />}>{t("Is this medical profile yours?", "Ce profil médical est-il le vôtre ?")}</CardTitle>
-      <p className="text-sm">
-        {t("Until now the app filled in one person's profile, and their permission to move, for everybody. Please check that it is yours.", "Jusqu'ici, l'application remplissait pour tout le monde le profil d'une seule personne, avec son autorisation de bouger. Vérifiez que c'est bien le vôtre.")}
-      </p>
-      <p className="mt-2 rounded-[var(--radius-sm)] bg-surface-2 p-3 text-sm">{[profile.primaryInjury, profile.diagnosis].filter(Boolean).join(" ") || t("Empty profile", "Profil vide")}</p>
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button onClick={() => setMeta({ ...meta, profileConfirmed: true })}>{t("Yes, it's mine", "Oui, c'est le mien")}</Button>
-        <Button variant="outline" onClick={() => setAsking(true)}>
-          {t("No, start mine", "Non, créer le mien")}
-        </Button>
-      </div>
-      <Modal
-        open={asking}
-        onClose={() => setAsking(false)}
-        title={t("Start my own profile", "Créer mon profil")}
-        footer={
-          <>
-            <Button variant="outline" onClick={() => setAsking(false)}>
-              {t("Cancel", "Annuler")}
-            </Button>
-            <Button disabled={!a} onClick={() => a && startProfile(a, lang)}>
-              {t("Replace the profile", "Remplacer le profil")}
-            </Button>
-          </>
-        }
-      >
-        <p className="mb-4 text-sm text-muted">{t("The medical profile and all recorded clearances will be replaced. Your sessions, symptoms and measurements are kept.", "Le profil médical et toutes les autorisations enregistrées seront remplacés. Vos séances, symptômes et mesures sont conservés.")}</p>
-        <SetupQuestions value={d} onChange={setD} />
-      </Modal>
-    </Card>
   );
 }

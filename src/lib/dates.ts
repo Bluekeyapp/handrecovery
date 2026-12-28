@@ -11,6 +11,12 @@ export function todayISO(): string {
   return toISODate(new Date());
 }
 
+/** "HH:MM" on this phone's clock, from a stored moment (moments are stored in universal time). */
+export function localTime(iso: string): string {
+  const d = new Date(iso);
+  return iso && !Number.isNaN(d.getTime()) ? `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}` : "";
+}
+
 export function parseISODate(s: string): Date {
   const [y, m, d] = s.split("-").map(Number);
   return new Date(y, (m || 1) - 1, d || 1);

@@ -2,7 +2,7 @@
 // what the user has explicitly recorded as clinician clearance. No rule in this file
 // depends on the calendar or on elapsed time: nothing unlocks "after N weeks".
 
-import type { Alert, Clearance, Equipment, ExerciseDef, L, Phase } from "./types";
+import type { Clearance, Equipment, ExerciseDef, L } from "./types";
 
 const l = (en: string, fr: string): L => ({ en, fr });
 
@@ -24,12 +24,11 @@ export function fractureStatus(c: Clearance): "confirmed" | "unknown" | "not-hea
 
 export function exerciseLock(ex: ExerciseDef, c: Clearance): LockState {
   const reasons: L[] = [];
-  if (!ex.requiresResistance) {
-    if (!c.movementAuthorised) {
-      reasons.push(l("Movement has not been recorded as authorised by your clinician.", "Le mouvement n'est pas enregistré comme autorisé par votre clinicien."));
-    }
-    return { locked: reasons.length > 0, reasons };
+  // Applies to strength work too: if movement is no longer allowed, neither is lifting.
+  if (!c.movementAuthorised) {
+    reasons.push(l("Movement has not been recorded as authorised by your clinician.", "Le mouvement n'est pas enregistré comme autorisé par votre clinicien."));
   }
+  if (!ex.requiresResistance) return { locked: reasons.length > 0, reasons };
   if (c.fractureHealingConfirmed !== true) {
     reasons.push(l("Fracture healing has not been confirmed.", "La consolidation de la fracture n'a pas été confirmée."));
   }
@@ -50,7 +49,7 @@ export type DumbbellStatus = "awaiting" | "permitted" | "above-limit" | "not-own
  */
 export function dumbbellStatus(eq: Equipment, c: Clearance): DumbbellStatus {
   if (!eq.owned) return "not-owned";
-  if (!resistanceCleared(c)) return "awaiting";
+  if (!c.movementAuthorised || !resistanceCleared(c)) return "awaiting";
   if (c.maxLoadKg == null || eq.weightKg == null) return "awaiting";
   return eq.weightKg <= c.maxLoadKg ? "permitted" : "above-limit";
 }
@@ -92,100 +91,6 @@ export function progressionNote(currentKg: number, ownedKg: number[]): L | null 
     `Votre haltère suivant (${next} kg) est ${pct} % plus lourd que ${currentKg} kg. N'y passez pas directement. Demandez à votre clinicien comment combler l'écart (par exemple des paliers plus petits, des élastiques ou des répétitions plus contrôlées) et enregistrez son accord avant de l'utiliser.`,
   );
 }
-
-export interface PhaseCheck {
-  allowed: boolean;
-  /** blocking reasons */
-  reasons: L[];
-  /** non-blocking cautions that require explicit confirmation */
-  cautions: L[];
-}
-
-/**
- * Phases are changed manually by the user/clinician — never automatically.
- * Phases 3 and 4 include resistance/grip strength work and therefore require resistance clearance.
- * Moving to a higher phase while symptom alerts are active requires explicit confirmation.
- */
-export function checkPhaseChange(target: Phase, current: Phase, c: Clearance, activeAlerts: Alert[]): PhaseCheck {
-  const reasons: L[] = [];
-  const cautions: L[] = [];
-  if (target >= 3 && !resistanceCleared(c)) {
-    reasons.push(
-      l(
-        "Phase 3 and 4 include resistance and grip-strength work. Record confirmed fracture healing and your surgeon's resistance approval first.",
-        "Les phases 3 et 4 comprennent du renforcement et de la force de préhension. Enregistrez d'abord la consolidation confirmée et l'autorisation de renforcement de votre chirurgien.",
-      ),
-    );
-  }
-  if (target > current) {
-    if (activeAlerts.some((a) => a.level !== "info")) {
-      cautions.push(
-        l(
-          "You currently have symptom alerts (pain, swelling, stiffness or other changes). Progressing while symptoms are worsening is not recommended — discuss with your clinician first.",
-          "Vous avez actuellement des alertes de symptômes (douleur, gonflement, raideur ou autres). Progresser pendant une aggravation n'est pas recommandé — parlez-en d'abord à votre clinicien.",
-        ),
-      );
-    }
-    cautions.push(
-      l(
-        "Progression should follow a functional assessment by your clinician, not the calendar.",
-        "La progression doit suivre un bilan fonctionnel par votre clinicien, et non le calendrier.",
-      ),
-    );
-  }
-  return { allowed: reasons.length === 0, reasons, cautions };
-}
-
-export const PHASES: { phase: Phase; name: L; focus: L[]; requiresResistance: boolean }[] = [
-  {
-    phase: 1,
-    name: l("Mobility", "Mobilité"),
-    focus: [
-      l("Finger movement", "Mouvement des doigts"),
-      l("Tendon gliding", "Glissement des tendons"),
-      l("Thumb mobility", "Mobilité du pouce"),
-      l("Wrist mobility", "Mobilité du poignet"),
-      l("Gentle active movement", "Mouvement actif doux"),
-    ],
-    requiresResistance: false,
-  },
-  {
-    phase: 2,
-    name: l("Functional movement", "Mouvement fonctionnel"),
-    focus: [
-      l("Picking up lightweight objects", "Saisir des objets légers"),
-      l("Opening and closing the hand", "Ouvrir et fermer la main"),
-      l("Handling everyday objects", "Manipuler des objets du quotidien"),
-      l("Coordination", "Coordination"),
-      l("Controlled gripping (no resistance)", "Préhension contrôlée (sans résistance)"),
-    ],
-    requiresResistance: false,
-  },
-  {
-    phase: 3,
-    name: l("Strength", "Renforcement"),
-    focus: [
-      l("Progressive wrist strengthening", "Renforcement progressif du poignet"),
-      l("Grip strengthening", "Renforcement de la préhension"),
-      l("Finger resistance", "Résistance des doigts"),
-      l("Dumbbell exercises", "Exercices avec haltères"),
-      l("Functional resistance exercises", "Exercices fonctionnels contre résistance"),
-    ],
-    requiresResistance: true,
-  },
-  {
-    phase: 4,
-    name: l("Functional independence & maintenance", "Autonomie fonctionnelle et entretien"),
-    focus: [
-      l("Everyday hand activities", "Activités quotidiennes de la main"),
-      l("Dexterity", "Dextérité"),
-      l("Coordination", "Coordination"),
-      l("Grip strength", "Force de préhension"),
-      l("Continued mobility maintenance", "Entretien continu de la mobilité"),
-    ],
-    requiresResistance: true,
-  },
-];
 
 /** Scale a planned dose down for a flare day. Never scales up. */
 export function reducedDose(reps: number, sets: number, holdSec: number): { reps: number; sets: number; holdSec: number } {

@@ -1,10 +1,7 @@
-// SAMPLE DATA — illustrative only. Every record created here carries `sample: true` and is
-// shown with a "Sample" badge. It is NOT the user's real data and contains no medical
-// documents, X-ray results, fracture-healing confirmation or surgeon approval.
+// Five weeks of made-up records for the report tests.
 
-import type { Measurement, SessionLog, SymptomLog, Level } from "./types";
-import { addDays } from "./dates";
-import { getDB, getKV, setKV, type HandRecoveryDB } from "./db";
+import type { Measurement, SessionLog, SymptomLog, Level } from "@/lib/types";
+import { addDays } from "@/lib/dates";
 
 function rng(seed: number) {
   // mulberry32
@@ -19,7 +16,7 @@ function rng(seed: number) {
 
 const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
-export function buildSampleData(today: string, days = 35, lang: "en" | "fr" = "fr") {
+export function buildRecords(today: string, days = 35, lang: "en" | "fr" = "fr") {
   const r = rng(4242);
   const start = addDays(today, -days);
   const symptoms: SymptomLog[] = [];
@@ -54,7 +51,6 @@ export function buildSampleData(today: string, days = 35, lang: "en" | "fr" = "f
         infectionSigns: false,
         tolerance: flare ? "ok" : r() < 0.8 ? "good" : "ok",
         comments: flare ? (lang === "fr" ? "Exemple : un peu plus gonflé après une journée chargée." : "Sample: a bit more swollen after a busy day.") : "",
-        sample: true,
       });
     }
     for (let slot = 0; slot < 2; slot++) {
@@ -83,7 +79,6 @@ export function buildSampleData(today: string, days = 35, lang: "en" | "fr" = "f
         stoppedEarly: false,
         stopReason: "",
         notes: "",
-        sample: true,
       });
     }
   }
@@ -113,22 +108,7 @@ export function buildSampleData(today: string, days = 35, lang: "en" | "fr" = "f
       measuredBy: "self",
       method: "estimate",
       notes: lang === "fr" ? "Mesure d'exemple" : "Sample measurement",
-      sample: true,
     });
   }
   return { symptoms, sessions, measurements };
-}
-
-export async function loadSampleData(today: string, db: HandRecoveryDB = getDB(), lang: "en" | "fr" = "fr"): Promise<void> {
-  const { symptoms, sessions, measurements } = buildSampleData(today, 35, lang);
-  const { hand } = await getKV("profile", db);
-  for (const m of measurements) m.hand = hand;
-  await db.transaction("rw", [db.symptoms, db.sessions, db.measurements, db.kv], async () => {
-    const existingDates = new Set((await db.symptoms.toArray()).map((s) => s.date));
-    await db.symptoms.bulkAdd(symptoms.filter((s) => !existingDates.has(s.date)));
-    await db.sessions.bulkAdd(sessions);
-    await db.measurements.bulkAdd(measurements);
-    const meta = await getKV("meta", db);
-    await setKV("meta", { ...meta, sampleLoaded: true }, db);
-  });
 }
