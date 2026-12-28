@@ -266,12 +266,12 @@ export default function SessionPage() {
           ) : (
             <ol className="divide-y divide-border">
               {plan.map((p, i) => (
-                <li key={p.exerciseId} className="flex items-center justify-between py-2 text-sm">
+                <li key={p.exerciseId} className="flex items-center justify-between gap-3 py-2 text-sm">
                   <span>
                     <span className="tabular mr-2 text-muted">{i + 1}.</span>
                     {tl(getExercise(p.exerciseId)!.name)}
                   </span>
-                  <span className="tabular text-muted">{p.mode === "timed" ? `${p.minutes} min` : `${p.sets}×${p.reps}`}</span>
+                  <span className="tabular shrink-0 text-muted">{p.mode === "timed" ? `${p.minutes} min` : `${p.sets}×${p.reps}`}</span>
                 </li>
               ))}
             </ol>

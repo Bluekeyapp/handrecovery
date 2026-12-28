@@ -68,7 +68,7 @@ export default function Home() {
                   <span className="block text-sm">{tl(ex.name)}</span>
                   <span className="block text-xs text-muted">{CATEGORY_LABEL[ex.category]}</span>
                 </span>
-                <span className="tabular text-xs text-muted">{ex.mode === "timed" ? `${i.minutes ?? 2} min` : `${i.sets}×${i.reps}`}</span>
+                <span className="tabular shrink-0 text-xs text-muted">{ex.mode === "timed" ? `${i.minutes ?? 2} min` : `${i.sets}×${i.reps}`}</span>
               </li>
             );
           })}
