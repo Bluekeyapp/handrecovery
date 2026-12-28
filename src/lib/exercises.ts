@@ -565,15 +565,5 @@ export const CATEGORY_LABEL: Record<ExerciseCategory, string> = {
 
 export const CATEGORY_ORDER: ExerciseCategory[] = ["finger", "wrist", "crps", "strength"];
 
-/** Default starting routine: gentle, unweighted active mobility. */
-export const DEFAULT_ROUTINE_IDS = [
-  "tendon-gliding",
-  "finger-bending",
-  "thumb-opposition",
-  "wrist-flexion",
-  "wrist-extension",
-  "radial-deviation",
-  "ulnar-deviation",
-  "pronation",
-  "supination",
-];
+/** Starting routine: everything except strength work, which needs equipment and is one tap away in Routine. */
+export const DEFAULT_ROUTINE_IDS = EXERCISES.filter((e) => e.category !== "strength").map((e) => e.id);

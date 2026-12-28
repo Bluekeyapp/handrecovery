@@ -1,14 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, CalendarDays, Info, Play, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CalendarDays, Info, ListChecks, Play, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { usePrefs } from "@/lib/prefs";
 import { resizeSessionTimes } from "@/lib/reminders";
-import { useKV } from "@/lib/hooks";
-import { EXERCISES, getExercise, CATEGORY_LABEL } from "@/lib/exercises";
-import { exerciseSeconds } from "@/lib/pace";
+import { useKV, useSessions } from "@/lib/hooks";
+import { EXERCISES, getExercise, CATEGORY_LABEL, CATEGORY_ORDER } from "@/lib/exercises";
+import { nextExercises, planMinutes } from "@/lib/plan";
 import { defaultRoutineItem } from "@/lib/defaults";
-import type { Routine, RoutineItem } from "@/lib/types";
+import type { ExerciseCategory, Routine, RoutineItem } from "@/lib/types";
 import { btnClass, Button, Card, CardTitle, cn, Field, Input, Modal, NumberInput, PageHeader, Switch, useToast } from "@/components/ui";
 
 const DAYS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
@@ -16,6 +16,7 @@ const DAYS = ["Dim", "Lun", "Mar", "Mer", "Jeu", "Ven", "Sam"];
 export default function RoutinePage() {
   const { tl } = usePrefs();
   const [routine, setRoutine, loaded] = useKV("routine");
+  const sessions = useSessions() ?? [];
   const toast = useToast();
   const [picker, setPicker] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -34,14 +35,13 @@ export default function RoutinePage() {
   };
 
   const available = EXERCISES.filter((e) => !routine.items.some((i) => i.exerciseId === e.id && i.enabled));
-  const enabled = routine.items.filter((i) => i.enabled);
-  const totalMin = Math.round(
-    enabled.reduce((s, i) => {
-      const ex = getExercise(i.exerciseId);
-      if (!ex) return s;
-      return s + exerciseSeconds(ex.illustration, { ...i, mode: ex.mode });
-    }, 0) / 60,
-  );
+  const next = nextExercises(routine, sessions);
+  const toggleCategory = (c: ExerciseCategory, on: boolean) => {
+    const ids = EXERCISES.filter((e) => e.category === c).map((e) => e.id);
+    const items = routine.items.map((i) => (ids.includes(i.exerciseId) ? { ...i, enabled: on } : i));
+    if (on) for (const id of ids) if (!items.some((i) => i.exerciseId === id)) items.push(defaultRoutineItem(id));
+    save({ items });
+  };
 
   if (!loaded) return null;
 
@@ -52,11 +52,31 @@ export default function RoutinePage() {
         subtitle="Choisissez vos horaires, vos exercices et vos répétitions."
         action={
           <Link href="/session/" className={btnClass("primary", "lg")}>
-            <Play size={18} /> Démarrer la séance · ~{totalMin} min
+            <Play size={18} /> Démarrer la séance · ≈ {planMinutes(next)} min
           </Link>
         }
       />
       <div className="grid grid-cols-1 gap-5">
+        <Card>
+          <CardTitle icon={<ListChecks size={18} />}>Mes séances</CardTitle>
+          <Field label="Exercices par séance">
+            <div className="grid grid-cols-4 gap-1.5">
+              {[5, 8, 12, 0].map((n) => (
+                <button key={n} type="button" onClick={() => save({ perSession: n })} aria-pressed={routine.perSession === n} className={cn("tabular h-11 rounded-[var(--radius-sm)] border font-semibold", routine.perSession === n ? "border-accent bg-accent-fill text-accent-text" : "border-border")}>
+                  {n || "Tous"}
+                </button>
+              ))}
+            </div>
+          </Field>
+          {routine.perSession > 0 && <p className="mt-2 text-xs text-muted">Chaque séance prend ceux que vous n&apos;avez pas faits depuis le plus longtemps : ils passent tous à leur tour.</p>}
+          <div className="mt-3 divide-y divide-border">
+            {CATEGORY_ORDER.map((c) => {
+              const ids = EXERCISES.filter((e) => e.category === c).map((e) => e.id);
+              const n = routine.items.filter((i) => i.enabled && ids.includes(i.exerciseId)).length;
+              return <Switch key={c} checked={n > 0} onChange={(v) => toggleCategory(c, v)} label={CATEGORY_LABEL[c]} description={`${n} sur ${ids.length} exercices`} />;
+            })}
+          </div>
+        </Card>
         <Card className="h-fit">
           <CardTitle icon={<CalendarDays size={18} />}>Horaires</CardTitle>
           <Field label="Séances par jour">

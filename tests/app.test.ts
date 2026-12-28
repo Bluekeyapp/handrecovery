@@ -4,11 +4,12 @@ import { backupDue, exportBackup, importBackup, sessionsCSV, validateBackup } fr
 import { addDays, localTime } from "@/lib/dates";
 import { HandRecoveryDB, KV_DEFAULTS, ensureInitialised, getKV, startProfile } from "@/lib/db";
 import { DEFAULT_REMINDERS, DEFAULT_ROUTINE, defaultRoutineItem } from "@/lib/defaults";
-import { EXERCISES } from "@/lib/exercises";
+import { EXERCISES, getExercise } from "@/lib/exercises";
+import { nextExercises } from "@/lib/plan";
 import { buildICS, computeDueReminders, resizeSessionTimes, sessionReminders } from "@/lib/reminders";
 import { closestSlot, deleteSession, saveSession, updateSession } from "@/lib/sessions";
 import { forHand } from "@/lib/side";
-import type { Reminders, SessionLog } from "@/lib/types";
+import type { Reminders, Routine, SessionLog } from "@/lib/types";
 
 const T = "2026-12-20";
 const ses = (p: Partial<SessionLog> = {}): SessionLog => ({ date: T, startedAt: "", endedAt: "", slot: 0, items: [{ exerciseId: "tendon-gliding", plannedSets: 1, plannedReps: 3, setsDone: 1, repsDone: 3, skipped: false }], reducedLoad: false, stoppedEarly: false, notes: "", ...p });
@@ -62,6 +63,30 @@ describe("reminders", () => {
     const old: Reminders = { ...on, morning: { enabled: true, time: "09:00" }, evening: { enabled: false, time: "18:00" } };
     expect(sessionReminders(old, routine).map((s) => s.enabled)).toEqual([true, true, false]);
   });
+});
+
+describe("what the next session holds", () => {
+  const ids = (r: Routine, s: SessionLog[]) => nextExercises(r, s).map((i) => i.exerciseId);
+  const cat = (id: string) => getExercise(id)!.category;
+  const did = (list: string[], day: number, reached = list.length): SessionLog => ses({ startedAt: `2026-12-${10 + day}T09:00:00.000Z`, items: list.map((exerciseId, n) => ({ exerciseId, plannedSets: 1, plannedReps: 3, setsDone: 0, repsDone: n < reached ? 3 : 0, skipped: false })) });
+  it("starts with fingers, wrist and SDRC, mixed", () => {
+    const first = ids(DEFAULT_ROUTINE, []);
+    expect(first).toHaveLength(8);
+    expect(new Set(first.slice(0, 3).map(cat))).toEqual(new Set(["finger", "wrist", "crps"]));
+  });
+  it("goes through the whole routine before repeating", () => {
+    const log: SessionLog[] = [];
+    for (let d = 0; d < 3; d++) log.push(did(ids(DEFAULT_ROUTINE, log), d));
+    expect(new Set(log.flatMap((s) => s.items.map((i) => i.exerciseId))).size).toBe(20);
+    expect(log[1].items.some((i) => log[0].items.some((x) => x.exerciseId === i.exerciseId))).toBe(false);
+  });
+  it("stopping after two exercises does not bring the same two back", () => {
+    const first = ids(DEFAULT_ROUTINE, []);
+    const second = ids(DEFAULT_ROUTINE, [did(first, 0, 2)]);
+    expect(second).not.toContain(first[0]);
+    expect(second).not.toContain(first[1]);
+  });
+  it("all = the routine in its own order", () => expect(ids({ ...DEFAULT_ROUTINE, perSession: 0 }, [])).toEqual(DEFAULT_ROUTINE.items.map((i) => i.exerciseId)));
 });
 
 describe("which session was it", () => {
@@ -166,6 +191,19 @@ describe("stored data", () => {
     await ensureInitialised(db);
     expect((await db.symptoms.toArray()).map((s) => s.date)).toEqual([T]);
     expect(await db.sessions.count()).toBe(0);
+  });
+  it("an older routine gets the missing exercises once, but no strength, and keeps its doses", async () => {
+    const old = { ...DEFAULT_ROUTINE, perSession: undefined, items: [{ ...defaultRoutineItem("wrist-flexion"), reps: 12 }, defaultRoutineItem("pronation", false)] };
+    await db.kv.put({ key: "routine", value: old });
+    await db.kv.put({ key: "meta", value: { ...(await getKV("meta", db)), schema: 3 } });
+    await ensureInitialised(db);
+    const r = await getKV("routine", db);
+    expect(r.items).toHaveLength(20);
+    expect(r.items[0]).toMatchObject({ exerciseId: "wrist-flexion", reps: 12 });
+    expect(r.items.every((i) => i.enabled && getExercise(i.exerciseId)!.category !== "strength")).toBe(true);
+    await db.kv.put({ key: "routine", value: { ...r, items: r.items.slice(0, 2) } });
+    await ensureInitialised(db);
+    expect((await getKV("routine", db)).items).toHaveLength(2);
   });
   it("rejects a file that is not a backup", () => expect(validateBackup({ format: "handrecovery-backup", version: 1, kv: [], tables: null })).toBe(false));
 });

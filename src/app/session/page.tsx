@@ -8,10 +8,12 @@ import { getExercise } from "@/lib/exercises";
 import { clearActive, closestSlot, readActive, saveSession as storeSession, writeActive, type ActiveSession } from "@/lib/sessions";
 import { formatDate, todayISO } from "@/lib/dates";
 import { exerciseSeconds, lighterDose } from "@/lib/pace";
+import { nextExercises } from "@/lib/plan";
 import { closeSound, playCue, setSound, soundOn, unlockSound } from "@/lib/cues";
 import { EMPTY, driveOf, reducer, stepsOf, type PlanItem, type S } from "@/lib/player";
 import { HandIllustration } from "@/components/HandIllustration";
 import { CountdownRing } from "@/components/CountdownRing";
+import { LateralityTrainer } from "@/components/LateralityTrainer";
 import { Badge, btnClass, Button, Card, cn, Field, Notice, Segmented, Switch } from "@/components/ui";
 
 const PACE_KEY = "hr-pace";
@@ -31,7 +33,8 @@ function fmt(ms: number) {
 export default function SessionPage() {
   const { tl } = usePrefs();
   const [routine, , loaded] = useKV("routine");
-  const sessions = useSessions() ?? [];
+  const saved = useSessions();
+  const sessions = useMemo(() => saved ?? [], [saved]);
   const today = todayISO();
   /** The day the session was started: it can be finished or saved after midnight. */
   const [sessionDate, setSessionDate] = useState(today);
@@ -42,6 +45,7 @@ export default function SessionPage() {
   const [slot, setSlot] = useState<number | null>(null);
   const [stoppedEarly, setStoppedEarly] = useState(false);
   const [showSteps, setShowSteps] = useState(false);
+  const [trainer, setTrainer] = useState(false);
   const startedAt = useRef("");
   const awayMs = useRef(0);
   /** When the exercises ended, if the session is being saved later. */
@@ -54,15 +58,13 @@ export default function SessionPage() {
 
   const plan: PlanItem[] = useMemo(
     () =>
-      routine.items
-        .filter((i) => i.enabled && getExercise(i.exerciseId))
-        .map((i) => {
+      nextExercises(routine, sessions).map((i) => {
           const ex = getExercise(i.exerciseId)!;
           const d = reduceLoad ? lighterDose(i.reps, i.sets, i.holdSec) : { reps: i.reps, sets: i.sets, holdSec: i.holdSec };
           const minutes = i.minutes ?? 2;
           return { exerciseId: i.exerciseId, ...d, restSec: i.restSec, minutes: reduceLoad ? Math.max(1, Math.floor(minutes / 2)) : minutes, mode: ex.mode };
         }),
-    [routine, reduceLoad],
+    [routine, sessions, reduceLoad],
   );
 
   const planMin = Math.round(plan.reduce((n, p) => n + exerciseSeconds(getExercise(p.exerciseId)!.illustration, p), 0) / 60);
@@ -197,7 +199,7 @@ export default function SessionPage() {
     clearActive();
   };
 
-  if (!loaded) return null;
+  if (!loaded || !saved) return null;
 
   // ---------------- UNFINISHED ----------------
   if (stage === "pre" && pending) {
@@ -324,6 +326,14 @@ export default function SessionPage() {
           </Button>
         </div>
 
+        {trainer && (
+          <LateralityTrainer
+            onClose={() => {
+              setTrainer(false);
+              dispatch({ type: "skip" }); // the time spent is already counted: this only ends the exercise
+            }}
+          />
+        )}
         <p className="text-[0.78rem] font-bold tracking-[0.08em] text-accent-strong uppercase">
           Exercice {s.idx + 1}/{s.plan.length}
         </p>
@@ -390,8 +400,8 @@ export default function SessionPage() {
               />
               {/* Always within thumb reach, above the home indicator */}
               <div className="sticky bottom-[calc(var(--safe-bottom)+8px)] z-10">
-                <Button size="lg" className="w-full" onClick={() => { wakeSound(); dispatch({ type: "begin" }); }}>
-                  <Play size={20} /> Démarrer · {it.mode === "timed" ? `${it.minutes} min` : `${it.sets}×${it.reps}`}
+                <Button size="lg" className="w-full" onClick={() => { wakeSound(); dispatch({ type: "begin" }); if (it.exerciseId === "laterality") setTrainer(true); }}>
+                  <Play size={20} /> Démarrer · {it.exerciseId === "laterality" ? "20 images" : it.mode === "timed" ? `${it.minutes} min` : `${it.sets}×${it.reps}`}
                 </Button>
               </div>
               <Button variant="ghost" className="w-full" onClick={() => dispatch({ type: "skip" })}>

@@ -81,6 +81,8 @@ export interface Routine {
   /** 0 = Sunday … 6 = Saturday */
   days: number[];
   items: RoutineItem[];
+  /** exercises in one session, taking turns through the routine; 0 = all of them */
+  perSession: number;
   updatedAt: string;
 }
 

@@ -23,6 +23,7 @@ export const DEFAULT_ROUTINE: Routine = {
   sessionTimes: ["09:00", "18:00"],
   days: [0, 1, 2, 3, 4, 5, 6],
   items: DEFAULT_ROUTINE_IDS.map((id) => defaultRoutineItem(id)),
+  perSession: 8,
   updatedAt: "",
 };
 

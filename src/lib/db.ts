@@ -14,7 +14,7 @@ import type {
   Side,
   StrengthLog,
 } from "./types";
-import { getExercise } from "./exercises";
+import { DEFAULT_ROUTINE_IDS, getExercise } from "./exercises";
 import { DEFAULT_PROFILE, DEFAULT_REMINDERS, DEFAULT_ROUTINE } from "./defaults";
 
 export interface KVRow {
@@ -44,7 +44,7 @@ export const KV_DEFAULTS: KVTypes = {
   profile: DEFAULT_PROFILE,
   routine: DEFAULT_ROUTINE,
   reminders: DEFAULT_REMINDERS,
-  meta: { initialisedAt: "", disclaimerAcceptedAt: "", schema: 3, lastBackupAt: "", lastBackupHadFiles: false, backupSnoozedUntil: "" },
+  meta: { initialisedAt: "", disclaimerAcceptedAt: "", schema: 4, lastBackupAt: "", lastBackupHadFiles: false, backupSnoozedUntil: "" },
 };
 
 export class HandRecoveryDB extends Dexie {
@@ -121,6 +121,18 @@ async function migrate(db: HandRecoveryDB): Promise<void> {
   const { schema = 1 } = ((await db.kv.get("meta"))?.value ?? {}) as Partial<Meta>;
   if (schema < 2) await updateHolds(db);
   if (schema < 3) await removeExamples(db);
+  if (schema < 4) await fillRoutine(db);
+}
+
+/** The first routine held 9 exercises, always the same. Adds all the others but strength; doses and order are kept. */
+async function fillRoutine(db: HandRecoveryDB): Promise<void> {
+  await db.transaction("rw", db.kv, async () => {
+    const routine = await getKV("routine", db);
+    const items = routine.items.map((i) => (DEFAULT_ROUTINE_IDS.includes(i.exerciseId) ? { ...i, enabled: true } : i));
+    for (const d of DEFAULT_ROUTINE.items) if (!items.some((i) => i.exerciseId === d.exerciseId)) items.push(d);
+    await setKV("routine", { ...routine, items }, db);
+    await setKV("meta", { ...(await getKV("meta", db)), schema: 4 }, db);
+  });
 }
 
 /** Older versions could load made-up example entries, all marked `sample`. They no longer exist in the app. */
